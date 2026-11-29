@@ -30,6 +30,12 @@ export const salvarToken = (token: string): void => {
 export const limparSessao = (): void => {
   localStorage.removeItem(CHAVE_TOKEN);
   localStorage.removeItem(CHAVE_SESSAO);
+  try {
+    sessionStorage.removeItem('vero_token_proprio');
+    sessionStorage.removeItem('vero_titular_ativo');
+  } catch {
+    // Ignora storage indisponível
+  }
   document.cookie =
     'vero_session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
 };

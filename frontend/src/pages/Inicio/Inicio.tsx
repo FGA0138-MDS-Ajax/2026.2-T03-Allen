@@ -581,6 +581,40 @@ export const Inicio: React.FC = () => {
                 )}
               </div>
             </section>
+
+            {/* Acesso ao Perfil de Acompanhante Familiar (RF06 / #175) */}
+            <section
+              className={styles.card}
+              aria-labelledby="titulo-acompanhante-inicio"
+            >
+              <div className={styles.tituloCard}>
+                <h2
+                  id="titulo-acompanhante-inicio"
+                  style={{ fontSize: 20, margin: 0 }}
+                >
+                  Acompanhante familiar
+                </h2>
+              </div>
+              <p
+                style={{
+                  color: 'var(--ardosia)',
+                  fontSize: 16,
+                  lineHeight: 1.5,
+                  margin: '8px 0 14px',
+                }}
+              >
+                Convide um familiar de confiança para ajudar nas suas contas ou
+                acesse a conta de quem convidou você.
+              </p>
+              <button
+                type="button"
+                className={styles.linkVerTodas}
+                onClick={() => navegar('/acompanhante')}
+                style={{ width: '100%', justifyContent: 'center' }}
+              >
+                Gerenciar acompanhante
+              </button>
+            </section>
           </div>
         </div>
       </main>

@@ -237,3 +237,32 @@
     flex-grow: 2;
   }
 }
+
+.faixaAcompanhante {
+  max-width: 1200px;
+  margin: 10px auto 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background-color: #ede9fe;
+  border: 2px solid var(--violeta-vero);
+  color: var(--violeta-profundo);
+  font-size: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.btnVoltarConta {
+  min-height: var(--toque-minimo);
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 2px solid var(--violeta-profundo);
+  background-color: var(--branco);
+  color: var(--violeta-profundo);
+  font-family: var(--font-corpo);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}

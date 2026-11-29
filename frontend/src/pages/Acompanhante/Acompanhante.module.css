@@ -1,0 +1,296 @@
+.pageWrapper {
+  min-height: 100vh;
+  background-color: var(--nevoa);
+}
+
+.pageContainer {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 20px 16px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.cabecalho {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.btnVoltar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--toque-minimo);
+  padding: 8px 16px;
+  border-radius: 12px;
+  border: 2px solid #cbd5e1;
+  background-color: var(--branco);
+  color: var(--grafite-noturno);
+  font-family: var(--font-corpo);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btnVoltar:hover {
+  border-color: var(--violeta-vero);
+  color: var(--violeta-profundo);
+}
+
+.tituloPrincipal {
+  font-family: var(--font-titulo);
+  font-size: clamp(26px, 5vw, 32px);
+  font-weight: 900;
+  color: var(--grafite-noturno);
+  margin: 4px 0 0;
+}
+
+.subtituloPrincipal {
+  font-size: 17px;
+  color: var(--ardosia);
+  line-height: 1.5;
+  margin: 0;
+}
+
+.cardModoAcompanhante {
+  background-color: #ede9fe;
+  border: 2px solid var(--violeta-vero);
+  border-radius: 18px;
+  padding: 18px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.textoModoAcompanhante {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--violeta-profundo);
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.gridSecoes {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.card {
+  background-color: var(--branco);
+  border: 2px solid #e2e8f0;
+  border-radius: 20px;
+  padding: 22px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tituloCard {
+  font-family: var(--font-titulo);
+  font-size: 21px;
+  font-weight: 800;
+  color: var(--grafite-noturno);
+  margin: 0;
+}
+
+.descricaoCard {
+  font-size: 16px;
+  color: var(--ardosia);
+  line-height: 1.5;
+  margin: 0;
+}
+
+.formConvite {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 440px;
+}
+
+.estadoVazio {
+  font-size: 16px;
+  color: var(--ardosia);
+  margin: 4px 0 0;
+  padding: 16px;
+  border-radius: 12px;
+  background-color: var(--nevoa);
+}
+
+.listaPessoas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.itemPessoa {
+  border: 2px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background-color: #faf9fd;
+}
+
+.infoPessoa {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nomePessoa {
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--grafite-noturno);
+}
+
+.badgeAutorizado,
+.badgePendente {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.badgeAutorizado {
+  background-color: var(--sucesso-fundo);
+  color: var(--sucesso-texto);
+}
+
+.badgePendente {
+  background-color: var(--aviso-fundo);
+  color: var(--aviso-texto);
+}
+
+.metaData {
+  font-size: 15px;
+  color: var(--ardosia);
+}
+
+.btnRevogar,
+.btnAceitar,
+.btnAcessar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--toque-minimo);
+  padding: 10px 18px;
+  border-radius: 12px;
+  font-family: var(--font-corpo);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btnRevogar {
+  background-color: var(--erro-fundo);
+  color: var(--erro-texto);
+  border: 2px solid var(--erro-texto);
+}
+
+.btnRevogar:hover {
+  background-color: #fee2e2;
+}
+
+.btnAceitar {
+  background-color: var(--sucesso-texto);
+  color: var(--branco);
+  border: 2px solid var(--sucesso-texto);
+}
+
+.btnAcessar {
+  background-color: var(--violeta-vero);
+  color: var(--branco);
+  border: 2px solid var(--violeta-vero);
+}
+
+.btnRevogar:disabled,
+.btnAceitar:disabled,
+.btnAcessar:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.overlayModal {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(26, 26, 46, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 1000;
+}
+
+.modalCard {
+  background-color: var(--branco);
+  border-radius: 20px;
+  padding: 24px;
+  max-width: 440px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.2);
+}
+
+.modalTitulo {
+  font-family: var(--font-titulo);
+  font-size: 22px;
+  font-weight: 900;
+  color: var(--grafite-noturno);
+  margin: 0;
+}
+
+.modalTexto {
+  font-size: 16px;
+  color: var(--ardosia);
+  line-height: 1.5;
+  margin: 0;
+}
+
+.modalAcoes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.btnConfirmarRevogar,
+.btnCancelarModal {
+  min-height: var(--toque-minimo);
+  border-radius: 14px;
+  font-family: var(--font-corpo);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btnConfirmarRevogar {
+  background-color: #dc2626;
+  color: var(--branco);
+  border: none;
+}
+
+.btnCancelarModal {
+  background-color: #f3f4f6;
+  color: var(--grafite-noturno);
+  border: 2px solid #cbd5e1;
+}

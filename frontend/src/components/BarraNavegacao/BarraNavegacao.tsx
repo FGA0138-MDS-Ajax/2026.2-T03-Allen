@@ -2,6 +2,10 @@ import React from 'react';
 import styles from './BarraNavegacao.module.css';
 import { useNavegacao } from '../../router';
 import { limparSessao } from '../../servicos';
+import {
+  obterTitularAtivo,
+  voltarParaMinhaConta,
+} from '../../servicos/acompanhante';
 import { useTourAudio } from '../TourAudio/contextoTour';
 import {
   IconBills,
@@ -65,10 +69,16 @@ export const BarraNavegacao: React.FC<BarraNavegacaoProps> = ({
   const { navegar, rota } = useNavegacao();
   const { abrirTour } = useTourAudio();
   const rotaAtual = rotaAtiva || rota;
+  const titularAtivo = obterTitularAtivo();
 
   const sair = () => {
     limparSessao();
     navegar('/entrar');
+  };
+
+  const aoVoltarMinhaConta = () => {
+    voltarParaMinhaConta();
+    navegar('/acompanhante');
   };
 
   return (
@@ -141,6 +151,25 @@ export const BarraNavegacao: React.FC<BarraNavegacaoProps> = ({
           </button>
         </div>
       </div>
+
+      {titularAtivo && (
+        <div
+          className={styles.faixaAcompanhante}
+          role="status"
+          aria-live="polite"
+        >
+          <span>
+            Acompanhando a conta de <strong>{titularAtivo.nome}</strong>
+          </span>
+          <button
+            type="button"
+            className={styles.btnVoltarConta}
+            onClick={aoVoltarMinhaConta}
+          >
+            Voltar para minha conta
+          </button>
+        </div>
+      )}
     </header>
   );
 };
