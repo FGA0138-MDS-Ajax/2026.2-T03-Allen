@@ -4,7 +4,7 @@ import {
   startRegistration,
   WebAuthnError,
 } from '@simplewebauthn/browser';
-import { requisicao, salvarToken } from './api';
+import { ErroApi, requisicao, salvarToken } from './api';
 import {
   ativarBiometria,
   biometriaAtivaNesteAparelho,
@@ -12,7 +12,6 @@ import {
   jaPerguntouBiometria,
   marcarBiometriaPerguntada,
   mensagemErroBiometria,
-  pedirDesafioBiometria,
   telefoneDaBiometria,
 } from './biometria';
 
@@ -27,15 +26,6 @@ vi.mock('./api', async (original) => ({
   requisicao: vi.fn(),
   salvarToken: vi.fn(),
 }));
-
-const DESAFIO = 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4';
-const ID_USUARIO = '0b6f3c3e-8d1a-4c55-9f0e-2a7b9d1c4e21';
-
-const tokenDe = (sub: string): string =>
-  `x.${btoa(JSON.stringify({ sub }))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '')}.y`;
 
 const erroComNome = (name: string): Error => {
   const erro = new Error(name);
@@ -66,116 +56,94 @@ describe('serviço de biometria (RF02)', () => {
     expect(jaPerguntouBiometria('(61) 97777-6666')).toBe(false);
   });
 
-  it('pede o desafio pelo celular, só com os números', async () => {
-    vi.mocked(requisicao).mockResolvedValue({ desafio: DESAFIO });
-
-    await expect(pedirDesafioBiometria('(61) 98888-7777')).resolves.toBe(
-      DESAFIO
-    );
-    expect(vi.mocked(requisicao).mock.calls[0][0]).toBe(
-      '/api/v1/auth/webauthn/start'
-    );
-    expect(corpoEnviado(0)).toEqual({ usuario_telefone: '61988887777' });
-  });
-
-  it('ativa a digital e manda a chave pública para a API', async () => {
-    localStorage.setItem('vero_token', tokenDe(ID_USUARIO));
-    vi.mocked(startRegistration).mockResolvedValue({
+  it('ativa a digital com as opções geradas pelo servidor', async () => {
+    const opcoes = {
+      challenge: 'desafio-do-servidor',
+      rp: { id: 'localhost' },
+    };
+    const credencial = {
       id: 'cred-123',
       rawId: 'cred-123',
       type: 'public-key',
-      clientExtensionResults: {},
-      response: {
-        clientDataJSON: 'x',
-        attestationObject: 'y',
-        publicKey: 'chave-publica',
-      },
+    };
+    vi.mocked(requisicao).mockResolvedValueOnce(opcoes).mockResolvedValueOnce({
+      mensagem: 'Pronto! Da próxima vez, você pode entrar com sua digital.',
     });
-    vi.mocked(requisicao).mockResolvedValue({
-      sucesso: true,
-      mensagem: 'Registro biométrico concluído.',
-    });
+    vi.mocked(startRegistration).mockResolvedValue(credencial as never);
 
-    await expect(ativarBiometria(DESAFIO, '(61) 98888-7777')).resolves.toMatch(
+    await expect(ativarBiometria('(61) 98888-7777')).resolves.toMatch(
       /pronto!/i
     );
 
-    const opcoes = vi.mocked(startRegistration).mock.calls[0][0];
-    expect(opcoes.challenge).toBe(DESAFIO);
-    expect(opcoes.authenticatorSelection?.userVerification).toBe('required');
     expect(vi.mocked(requisicao).mock.calls[0][0]).toBe(
-      '/api/v1/auth/webauthn/finish'
+      '/api/v1/auth/webauthn/registro/opcoes'
     );
-    expect(corpoEnviado(0)).toEqual({
-      id_usuario_acompanhante: ID_USUARIO,
-      credential_public_key: 'chave-publica',
-      credential_id: 'cred-123',
-      quantidade: 0,
-    });
+    expect(startRegistration).toHaveBeenCalledWith(opcoes);
+    expect(vi.mocked(requisicao).mock.calls[1][0]).toBe(
+      '/api/v1/auth/webauthn/registro'
+    );
+    expect(corpoEnviado(1)).toEqual({ credencial });
     expect(biometriaAtivaNesteAparelho()).toBe(true);
     expect(telefoneDaBiometria()).toBe('61988887777');
   });
 
-  it('não ativa sem a pessoa estar logada', async () => {
-    await expect(ativarBiometria(DESAFIO, '61988887777')).rejects.toThrow(
-      /PIN/
+  it('não marca a digital como ativa se o servidor recusar o registro', async () => {
+    vi.mocked(requisicao)
+      .mockResolvedValueOnce({ challenge: 'desafio' })
+      .mockRejectedValueOnce(
+        new ErroApi(400, 'Não foi possível confirmar a digital.')
+      );
+    vi.mocked(startRegistration).mockResolvedValue({ id: 'cred' } as never);
+
+    await expect(ativarBiometria('61988887777')).rejects.toThrow(
+      /não foi possível confirmar/i
     );
-    expect(startRegistration).not.toHaveBeenCalled();
+    expect(biometriaAtivaNesteAparelho()).toBe(false);
   });
 
-  it('entra com a digital e guarda o token quando a API entrega um', async () => {
-    localStorage.setItem('vero_biometria_ativa', 'true');
-    localStorage.setItem('vero_biometria_credencial', 'cred-123');
+  it('entra com a digital e guarda o token entregue pela API', async () => {
     localStorage.setItem('vero_biometria_telefone', '61988887777');
+    const opcoes = { challenge: 'desafio-do-servidor', rpId: 'localhost' };
+    const credencial = {
+      id: 'cred-123',
+      rawId: 'cred-123',
+      type: 'public-key',
+    };
     vi.mocked(requisicao)
-      .mockResolvedValueOnce({ desafio: DESAFIO })
-      .mockResolvedValueOnce({
-        sucesso: true,
-        mensagem: 'Acesso com biometria liberado',
-        access_token: 'token-novo',
-      });
+      .mockResolvedValueOnce(opcoes)
+      .mockResolvedValueOnce({ access_token: 'token-novo' });
+    vi.mocked(startAuthentication).mockResolvedValue(credencial as never);
 
     const resultado = await entrarComBiometria();
 
     expect(resultado.entrou).toBe(true);
-    expect(salvarToken).toHaveBeenCalledWith('token-novo');
-    const opcoes = vi.mocked(startAuthentication).mock.calls[0][0];
-    expect(opcoes.challenge).toBe(DESAFIO);
-    expect(opcoes.allowCredentials?.[0].id).toBe('cred-123');
+    expect(vi.mocked(requisicao).mock.calls[0][0]).toBe(
+      '/api/v1/auth/webauthn/login/opcoes'
+    );
+    expect(corpoEnviado(0)).toEqual({ usuario_telefone: '61988887777' });
+    expect(startAuthentication).toHaveBeenCalledWith(opcoes);
     expect(vi.mocked(requisicao).mock.calls[1][0]).toBe(
       '/api/v1/auth/webauthn/login'
     );
-    expect(corpoEnviado(1)).toEqual({ usuario_telefone: '61988887777' });
-  });
-
-  it('pede o PIN quando a API libera mas não manda o token', async () => {
-    vi.mocked(requisicao)
-      .mockResolvedValueOnce({ desafio: DESAFIO })
-      .mockResolvedValueOnce({
-        sucesso: true,
-        mensagem: 'Acesso com biometria liberado',
-      });
-
-    const resultado = await entrarComBiometria('(61) 98888-7777');
-
-    expect(resultado).toEqual({
-      entrou: false,
-      mensagem: expect.stringMatching(/digite seu PIN/),
+    expect(corpoEnviado(1)).toEqual({
+      usuario_telefone: '61988887777',
+      credencial,
     });
-    expect(salvarToken).not.toHaveBeenCalled();
+    expect(salvarToken).toHaveBeenCalledWith('token-novo');
   });
 
-  it('mostra o motivo quando a API recusa a digital', async () => {
+  it('não guarda token quando a API recusa a digital', async () => {
     vi.mocked(requisicao)
-      .mockResolvedValueOnce({ desafio: DESAFIO })
-      .mockResolvedValueOnce({
-        sucesso: false,
-        mensagem: 'Nenhuma credencial biométrica registrada.',
-      });
+      .mockResolvedValueOnce({ challenge: 'desafio' })
+      .mockRejectedValueOnce(
+        new ErroApi(401, 'Não foi possível confirmar a digital.')
+      );
+    vi.mocked(startAuthentication).mockResolvedValue({ id: 'cred' } as never);
 
     await expect(entrarComBiometria('61988887777')).rejects.toThrow(
-      /nenhuma credencial/i
+      /não foi possível confirmar/i
     );
+    expect(salvarToken).not.toHaveBeenCalled();
   });
 
   it('pede o celular quando não sabe de quem é a digital', async () => {

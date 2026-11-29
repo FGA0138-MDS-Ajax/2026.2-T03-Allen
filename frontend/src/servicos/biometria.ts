@@ -4,12 +4,11 @@
  * Quem confere a digital é o próprio celular: o Vero nunca recebe a digital nem o
  * rosto, só a chave pública do aparelho (RNF05). O PIN continua valendo sempre.
  *
- * Rotas da API: /api/v1/auth/webauthn/start, /finish e /login.
+ * Rotas da API: /api/v1/auth/webauthn/registro/opcoes, /registro, /login/opcoes e /login.
  */
 
 import {
   browserSupportsWebAuthn,
-  bufferToBase64URLString,
   platformAuthenticatorIsAvailable,
   startAuthentication,
   startRegistration,
@@ -17,26 +16,13 @@ import {
 } from '@simplewebauthn/browser';
 import { extrairDigitos } from '../utils/telefone';
 import { ErroApi, requisicao, salvarToken } from './api';
-import { idUsuarioLogado } from './tourAudio';
 
 /** Este aparelho já tem a digital ativada (mostra o botão na tela de Entrar). */
 const CHAVE_ATIVA = 'vero_biometria_ativa';
-/** Id da chave criada neste aparelho, para o celular ir direto a ela. */
-const CHAVE_CREDENCIAL = 'vero_biometria_credencial';
 /** Celular de quem ativou a digital neste aparelho (a API entra pelo celular). */
 const CHAVE_TELEFONE = 'vero_biometria_telefone';
 /** Já perguntamos a este celular, neste aparelho, se quer usar a digital. */
 const PREFIXO_PERGUNTADA = 'vero_biometria_perguntada';
-
-/** Tempo para a pessoa encostar o dedo ou olhar para o celular. */
-const TEMPO_LIMITE = 60_000;
-
-interface RespostaWebauthn {
-  sucesso: boolean;
-  mensagem: string;
-  /** Token de sessão, quando a API passar a entregar um no login com digital. */
-  access_token?: string;
-}
 
 export interface ResultadoBiometria {
   /** A pessoa já está dentro do Vero. */
@@ -86,99 +72,22 @@ export const jaPerguntouBiometria = (telefone: string): boolean =>
 export const marcarBiometriaPerguntada = (telefone: string): void =>
   gravarLocal(chavePerguntada(telefone), 'true');
 
-/**
- * Pede à API um desafio para o celular assinar.
- *
- * Na tela de Entrar, isto acontece antes do PIN: a API renova a versão do token
- * ao gerar o desafio, e um token emitido antes dele deixaria de valer.
- */
-export const pedirDesafioBiometria = async (
-  telefone: string
-): Promise<string> => {
-  const { desafio } = await requisicao<{ desafio: string }>(
-    '/api/v1/auth/webauthn/start',
-    {
-      method: 'POST',
-      body: JSON.stringify({ usuario_telefone: extrairDigitos(telefone) }),
-    }
+export const ativarBiometria = async (telefone: string): Promise<string> => {
+  const opcoes = await requisicao<Parameters<typeof startRegistration>[0]>(
+    '/api/v1/auth/webauthn/registro/opcoes',
+    { method: 'POST' }
   );
-  return desafio;
-};
-
-const conferirResposta = (resposta: RespostaWebauthn): void => {
-  // A API responde 200 também quando recusa; o motivo vem na mensagem
-  if (!resposta.sucesso) throw new ErroApi(400, resposta.mensagem);
-};
-
-/**
- * Cria a chave no celular (pede a digital) e guarda a chave pública no Vero.
- * Precisa da pessoa já logada com o PIN e de um desafio da API.
- */
-export const ativarBiometria = async (
-  desafio: string,
-  telefone: string
-): Promise<string> => {
-  const idUsuario = idUsuarioLogado();
-  if (!idUsuario) {
-    throw new ErroApi(401, 'Entre com o PIN antes de ativar a digital.');
-  }
-  const digitos = extrairDigitos(telefone);
-
-  const credencial = await startRegistration({
-    // O desafio vem em hexadecimal, que já é base64url válido
-    challenge: desafio,
-    rp: { id: window.location.hostname, name: 'Vero' },
-    user: {
-      id: bufferToBase64URLString(new TextEncoder().encode(idUsuario).buffer),
-      name: digitos,
-      displayName: telefone,
-    },
-    pubKeyCredParams: [
-      { type: 'public-key', alg: -7 }, // ES256
-      { type: 'public-key', alg: -257 }, // RS256
-    ],
-    authenticatorSelection: {
-      authenticatorAttachment: 'platform',
-      residentKey: 'preferred',
-      userVerification: 'required',
-    },
-    attestation: 'none',
-    timeout: TEMPO_LIMITE,
-  });
-
-  const chavePublica = credencial.response.publicKey;
-  if (!chavePublica) {
-    throw new ErroApi(
-      400,
-      'Este navegador não entregou a chave da digital. Continue com o PIN.'
-    );
-  }
-
-  const resposta = await requisicao<RespostaWebauthn>(
-    '/api/v1/auth/webauthn/finish',
-    {
-      method: 'POST',
-      body: JSON.stringify({
-        id_usuario_acompanhante: idUsuario,
-        credential_public_key: chavePublica,
-        credential_id: credencial.id,
-        // Chave nova: nenhuma assinatura feita ainda
-        quantidade: 0,
-      }),
-    }
+  const credencial = await startRegistration(opcoes);
+  const { mensagem } = await requisicao<{ mensagem: string }>(
+    '/api/v1/auth/webauthn/registro',
+    { method: 'POST', body: JSON.stringify({ credencial }) }
   );
-  conferirResposta(resposta);
 
   gravarLocal(CHAVE_ATIVA, 'true');
-  gravarLocal(CHAVE_CREDENCIAL, credencial.id);
-  gravarLocal(CHAVE_TELEFONE, digitos);
-  return 'Pronto! Da próxima vez, você pode entrar com sua digital.';
+  gravarLocal(CHAVE_TELEFONE, extrairDigitos(telefone));
+  return mensagem;
 };
 
-/**
- * Entra com a digital: o celular confere a digital e a API libera o acesso.
- * Sem celular digitado, usa o de quem ativou a digital neste aparelho.
- */
 export const entrarComBiometria = async (
   telefone?: string
 ): Promise<ResultadoBiometria> => {
@@ -189,36 +98,21 @@ export const entrarComBiometria = async (
     throw new ErroApi(400, 'Digite seu celular para entrar com a digital.');
   }
 
-  const desafio = await pedirDesafioBiometria(digitos);
-  const idCredencial = lerLocal(CHAVE_CREDENCIAL);
-  await startAuthentication({
-    challenge: desafio,
-    rpId: window.location.hostname,
-    allowCredentials: idCredencial
-      ? [{ id: idCredencial, type: 'public-key', transports: ['internal'] }]
-      : [],
-    userVerification: 'required',
-    timeout: TEMPO_LIMITE,
-  });
-
-  const resposta = await requisicao<RespostaWebauthn>(
+  const opcoes = await requisicao<Parameters<typeof startAuthentication>[0]>(
+    '/api/v1/auth/webauthn/login/opcoes',
+    { method: 'POST', body: JSON.stringify({ usuario_telefone: digitos }) }
+  );
+  const credencial = await startAuthentication(opcoes);
+  const { access_token } = await requisicao<{ access_token: string }>(
     '/api/v1/auth/webauthn/login',
     {
       method: 'POST',
-      body: JSON.stringify({ usuario_telefone: digitos }),
+      body: JSON.stringify({ usuario_telefone: digitos, credencial }),
     }
   );
-  conferirResposta(resposta);
 
-  if (resposta.access_token) {
-    salvarToken(resposta.access_token);
-    return { entrou: true, mensagem: resposta.mensagem };
-  }
-  // A API confirmou a digital, mas ainda não abre a sessão sozinha
-  return {
-    entrou: false,
-    mensagem: 'Digital confirmada. Para terminar de entrar, digite seu PIN.',
-  };
+  salvarToken(access_token);
+  return { entrou: true, mensagem: 'Pronto, você entrou com sua digital.' };
 };
 
 /**

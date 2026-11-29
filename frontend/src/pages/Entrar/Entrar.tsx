@@ -17,7 +17,6 @@ import {
   jaPerguntouBiometria,
   marcarBiometriaPerguntada,
   mensagemErroBiometria,
-  pedirDesafioBiometria,
   telefoneDaBiometria,
 } from '../../servicos';
 import { formatarCelular, validarCelular } from '../../utils/telefone';
@@ -43,8 +42,6 @@ export const Entrar = () => {
   const [oferta, setOferta] = useState<'nao' | 'pergunta' | 'ativada'>('nao');
   const [mensagemOferta, setMensagemOferta] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
-  // Desafio que o celular assina ao ativar a digital
-  const desafioRef = useRef<string | null>(null);
 
   useEffect(() => {
     let ativo = true;
@@ -78,23 +75,10 @@ export const Entrar = () => {
     }
   };
 
-  /**
-   * Antes do PIN: se vamos oferecer a digital, já pede o desafio. A API renova a
-   * versão do token ao gerar o desafio, então ele precisa vir antes do login.
-   */
-  const desafioParaOferta = async (): Promise<string | null> => {
-    const oferecer =
-      !biometriaAtivaNesteAparelho() &&
-      !jaPerguntouBiometria(celular) &&
-      (await biometriaDisponivel());
-    if (!oferecer) return null;
-    try {
-      return await pedirDesafioBiometria(celular);
-    } catch {
-      // Sem desafio, só não oferece a digital desta vez
-      return null;
-    }
-  };
+  const deveOferecerBiometria = async (): Promise<boolean> =>
+    !biometriaAtivaNesteAparelho() &&
+    !jaPerguntouBiometria(celular) &&
+    (await biometriaDisponivel().catch(() => false));
 
   const responderOferta = async (aceitou: boolean) => {
     marcarBiometriaPerguntada(celular);
@@ -105,9 +89,7 @@ export const Entrar = () => {
     setCarregando(true);
     setErro(null);
     try {
-      setMensagemOferta(
-        await ativarBiometria(desafioRef.current ?? '', celular)
-      );
+      setMensagemOferta(await ativarBiometria(celular));
       setOferta('ativada');
     } catch (e) {
       setErro(e instanceof ErroApi ? e.detalhe : mensagemErroBiometria(e));
@@ -146,11 +128,8 @@ export const Entrar = () => {
     setAviso(null);
 
     try {
-      const desafio = await desafioParaOferta();
       await entrarComPin(celular, pin);
-      // Depois do PIN: pergunta se quer usar a digital, uma vez só
-      if (desafio) {
-        desafioRef.current = desafio;
+      if (await deveOferecerBiometria()) {
         setOferta('pergunta');
       } else {
         navegar('/inicio');

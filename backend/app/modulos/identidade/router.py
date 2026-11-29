@@ -1,25 +1,25 @@
 import uuid
 from datetime import UTC, datetime
+from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.integracoes.correio import obter_email
-from app.modulos.identidade import recuperacao, servico
+from app.modulos.identidade import biometria, recuperacao, servico
 from app.modulos.identidade.esquemas import (
+    BiometriaSaida,
     CadastroEntrada,
     ConviteEntrada,
     ConviteRecebidoSaida,
-    DesafioWebauthnSaida,
-    EntradaFinalizarRegistroWebauthn,
-    EntradaLoginWebauthn,
-    EntradaRegistroWebauthn,
     EsqueciPinEntrada,
     EsqueciPinSaida,
+    LoginBiometriaEntrada,
     LoginPinEntrada,
+    OpcoesLoginBiometriaEntrada,
     RedefinirPinEntrada,
-    SaidaLoginWebauthn,
+    RegistroBiometriaEntrada,
     TokenSaida,
     TrocarPinEntrada,
     UsuarioSaida,
@@ -177,88 +177,78 @@ def trocar_pin(
     return _emitir_token(usuario)
 
 
-@router.post(
-    "/webauthn/start",
-    response_model=DesafioWebauthnSaida,
-    status_code=status.HTTP_200_OK,
-)
-def start_webauthn(
-    dados: EntradaRegistroWebauthn, sessao: Session = Depends(obter_sessao)
-) -> DesafioWebauthnSaida:
-    """inicia o fluxo de registro webauthn. retorna um challenge pro cliente"""
-    usuario = sessao.scalar(
-        select(Usuario).where(
-            Usuario.hash_telefone == hash_telefone(dados.usuario_telefone)
-        )
-    )
-    if usuario is None:
+@router.post("/webauthn/registro/opcoes", response_model=dict[str, Any])
+def opcoes_registro_biometria(
+    usuario: Usuario = Depends(usuario_atual),
+) -> dict[str, Any]:
+    try:
+        return biometria.opcoes_registro(usuario)
+    except biometria.BiometriaIndisponivel:
+        raise _biometria_indisponivel() from None
+
+
+@router.post("/webauthn/registro", response_model=BiometriaSaida)
+def registrar_biometria(
+    dados: RegistroBiometriaEntrada,
+    usuario: Usuario = Depends(usuario_atual),
+    sessao: Session = Depends(obter_sessao),
+) -> BiometriaSaida:
+    try:
+        biometria.registrar(sessao, usuario, dados.credencial)
+    except biometria.BiometriaRecusada:
         raise HTTPException(
-            status.HTTP_404_NOT_FOUND, Message.CONVIDADO_SEM_CONTA.message
-        )
-    desafio = servico.desafio_webauthn_gerar(usuario)
-    sessao.commit()
-    return DesafioWebauthnSaida(desafio=desafio)
+            status.HTTP_400_BAD_REQUEST, Message.BIOMETRIA_RECUSADA.message
+        ) from None
+    except biometria.BiometriaIndisponivel:
+        raise _biometria_indisponivel() from None
+    return BiometriaSaida(mensagem=Message.BIOMETRIA_ATIVADA.message)
 
 
-@router.post(
-    "/webauthn/finish",
-    response_model=SaidaLoginWebauthn,
-    status_code=status.HTTP_200_OK,
-)
-def finish_webauthn(
-    dados: EntradaFinalizarRegistroWebauthn, sessao: Session = Depends(obter_sessao)
-) -> SaidaLoginWebauthn:
-    """finaliza o registro webauthn, salvando a public key"""
-    usuario = sessao.scalar(
-        select(Usuario).where(Usuario.id == dados.id_usuario_acompanhante)
-    )
-    if usuario is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Usuário não encontrado.")
-    servico.salvar_credencial_webauthn(
-        sessao,
-        usuario,
-        dados.credential_public_key,
-        dados.credential_id,
-        dados.counter,
-    )
-    sessao.commit()
-    return SaidaLoginWebauthn(sucesso=True, mensagem="Registro biométrico concluído.")
-
-
-@router.post(
-    "/webauthn/login",
-    response_model=SaidaLoginWebauthn,
-    status_code=status.HTTP_200_OK,
-)
-def login_webauthn(
-    dados: EntradaLoginWebauthn, sessao: Session = Depends(obter_sessao)
-) -> SaidaLoginWebauthn:
-    """autentica o usuario usando a credencial"""
-    usuario = sessao.scalar(
-        select(Usuario).where(
-            Usuario.hash_telefone == hash_telefone(dados.usuario_telefone)
-        )
-    )
-    if usuario is None:
+@router.post("/webauthn/login/opcoes", response_model=dict[str, Any])
+def opcoes_login_biometria(
+    dados: OpcoesLoginBiometriaEntrada, sessao: Session = Depends(obter_sessao)
+) -> dict[str, Any]:
+    try:
+        return biometria.opcoes_login(sessao, dados.usuario_telefone)
+    except biometria.BiometriaNaoAtivada:
         raise HTTPException(
-            status.HTTP_404_NOT_FOUND, Message.CONVIDADO_SEM_CONTA.message
-        )
-
-    if not servico.credencial_webauthn_existe(usuario, dados.credencial_id):
-        return SaidaLoginWebauthn(
-            sucesso=False,
-            mensagem="Nenhuma credencial biométrica registrada. "
-            "Cadastre uma primeiro e tente novamente.",
-        )
-
-    # TODO: verificar challenge assinado contra a credencial guardada no banco.
-    return SaidaLoginWebauthn(sucesso=True, mensagem="Acesso com biometria liberado")
+            status.HTTP_400_BAD_REQUEST, Message.BIOMETRIA_NAO_ATIVADA.message
+        ) from None
+    except biometria.BiometriaIndisponivel:
+        raise _biometria_indisponivel() from None
 
 
-def _emitir_token(usuario: Usuario, id_titular: uuid.UUID | None = None) -> TokenSaida:
+@router.post("/webauthn/login", response_model=TokenSaida)
+def entrar_com_biometria(
+    dados: LoginBiometriaEntrada, sessao: Session = Depends(obter_sessao)
+) -> TokenSaida:
+    try:
+        usuario = biometria.autenticar(sessao, dados.usuario_telefone, dados.credencial)
+    except (biometria.BiometriaNaoAtivada, biometria.BiometriaRecusada):
+        raise _biometria_recusada() from None
+    except biometria.BiometriaIndisponivel:
+        raise _biometria_indisponivel() from None
+    return _emitir_token(usuario, metodo="biometria")
+
+
+def _biometria_recusada() -> HTTPException:
+    return HTTPException(
+        status.HTTP_401_UNAUTHORIZED, Message.BIOMETRIA_RECUSADA.message
+    )
+
+
+def _biometria_indisponivel() -> HTTPException:
+    return HTTPException(
+        status.HTTP_503_SERVICE_UNAVAILABLE, Message.BIOMETRIA_INDISPONIVEL.message
+    )
+
+
+def _emitir_token(
+    usuario: Usuario, id_titular: uuid.UUID | None = None, metodo: str = "pin"
+) -> TokenSaida:
     duracao = Attempts.DURACAO_TOKEN_PIN.value
     token = criar_token(
-        usuario.id, "pin", duracao, usuario.versao_token, id_titular=id_titular
+        usuario.id, metodo, duracao, usuario.versao_token, id_titular=id_titular
     )
     return TokenSaida(access_token=token, expira_em=int(duracao.total_seconds()))
 
