@@ -294,7 +294,7 @@ describe('Página de Contas a Pagar (RF25, RF30, RF32)', () => {
     expect(screen.getByText(/Parcela 2 de 10/)).toBeInTheDocument();
     expect(
       screen.getByRole('button', {
-        name: 'Marcar a conta Geladeira, parcela 2 de 10 como paga',
+        name: 'Marcar como paga: Geladeira, parcela 2 de 10',
       })
     ).toBeInTheDocument();
     const resumo = screen.getByRole('region', {
@@ -385,6 +385,24 @@ describe('Página de Contas a Pagar (RF25, RF30, RF32)', () => {
     expect(screen.getByText('Conta de Luz')).toBeInTheDocument();
   });
 
+  it('o nome dos botões de pagamento começa pelo texto visível (WCAG 2.5.3)', async () => {
+    render(<Contas />);
+    await screen.findByText('Conta de Luz');
+
+    const botoes = [
+      ...screen.getAllByText('Marcar como paga'),
+      ...screen.getAllByText('Desfazer pagamento'),
+    ].map((texto) => texto.closest('button')!);
+
+    expect(botoes.length).toBeGreaterThan(0);
+    for (const botao of botoes) {
+      const visivel = botao.textContent!.trim();
+      expect(botao.getAttribute('aria-label')).toMatch(
+        new RegExp(`^${visivel}`)
+      );
+    }
+  });
+
   it('permite marcar uma conta como paga e desfazer o pagamento (RF30)', async () => {
     vi.mocked(servicos.definirPagamentoConta).mockResolvedValueOnce({
       id: '1',
@@ -405,7 +423,7 @@ describe('Página de Contas a Pagar (RF25, RF30, RF32)', () => {
 
     // Clica no botão "Marcar como paga" da Conta de Luz
     const btnPagar = screen.getByRole('button', {
-      name: /Marcar a conta Conta de Luz como paga/i,
+      name: /Marcar como paga: Conta de Luz/i,
     });
     fireEvent.click(btnPagar);
 
