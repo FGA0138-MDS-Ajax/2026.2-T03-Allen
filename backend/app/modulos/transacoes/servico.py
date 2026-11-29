@@ -28,8 +28,10 @@ from app.modulos.transacoes.esquemas import (
 )
 from app.modulos.transacoes.modelos import Aviso, Transacao
 from app.nucleo import eventos
+from app.nucleo.auditoria import Acao, Auditoria, registrar_acao
 
 FUSO_BRASILIA = ZoneInfo("America/Sao_Paulo")
+ENTIDADE = "transacao"
 
 
 class TransacaoJaRegistrada(Exception):
@@ -44,8 +46,15 @@ class TransacaoNaoEncontrada(Exception):
     """A transação não existe ou é de outro usuário."""
 
 
+class TransacaoDeOutroAutor(Exception):
+    pass
+
+
 def registrar(
-    sessao: Session, usuario_id: uuid.UUID, dados: TransacaoRegistroEntrada
+    sessao: Session,
+    usuario_id: uuid.UUID,
+    dados: TransacaoRegistroEntrada,
+    autor_id: uuid.UUID | None = None,
 ) -> Transacao:
     """Salva a transação e avisa o app do usuário, que atualiza saldo, indicador de
     situação e histórico sem recarregar a página (RF17)."""
@@ -69,6 +78,15 @@ def registrar(
     )
     sessao.add(transacao)
     try:
+        sessao.flush()
+        registrar_acao(
+            sessao,
+            usuario_id,
+            autor_id or usuario_id,
+            ENTIDADE,
+            transacao.id,
+            Acao.CRIOU,
+        )
         sessao.commit()
     except IntegrityError:
         # FKs que vêm de fora: usuário e categoria
@@ -89,11 +107,28 @@ def listar(sessao: Session, usuario_id: uuid.UUID) -> list[Transacao]:
     return list(sessao.scalars(comando))
 
 
+def listar_do_periodo(
+    sessao: Session, usuario_id: uuid.UUID, inicio: date, fim: date
+) -> list[Transacao]:
+    """RF38: o que entrou e saiu entre as datas (inclusive), na ordem dos dias."""
+    comando = (
+        select(Transacao)
+        .where(
+            Transacao.usuario_id == usuario_id,
+            Transacao.data >= inicio,
+            Transacao.data <= fim,
+        )
+        .order_by(Transacao.data, Transacao.criado_em)
+    )
+    return list(sessao.scalars(comando))
+
+
 def editar(
     sessao: Session,
     usuario_id: uuid.UUID,
     transacao_id: uuid.UUID,
     dados: TransacaoEdicaoEntrada,
+    autor_id: uuid.UUID | None = None,
 ) -> Transacao:
     """Muda só os campos enviados. A origem fica a mesma: o lançamento automático
     editado continua marcado como automático."""
@@ -101,6 +136,9 @@ def editar(
     for campo, valor in dados.model_dump(exclude_unset=True).items():
         setattr(transacao, campo, valor)
     transacao.atualizado_em = func.now()
+    registrar_acao(
+        sessao, usuario_id, autor_id or usuario_id, ENTIDADE, transacao.id, Acao.EDITOU
+    )
     try:
         sessao.commit()
     except IntegrityError:
@@ -111,11 +149,40 @@ def editar(
     return transacao
 
 
-def excluir(sessao: Session, usuario_id: uuid.UUID, transacao_id: uuid.UUID) -> None:
+def excluir(
+    sessao: Session,
+    usuario_id: uuid.UUID,
+    transacao_id: uuid.UUID,
+    autor_id: uuid.UUID | None = None,
+) -> None:
     """Apaga a transação. Se ela veio de um gasto fixo, a conta continua paga, então o
     lançamento automático não volta."""
-    sessao.delete(_buscar(sessao, usuario_id, transacao_id))
+    transacao = _buscar(sessao, usuario_id, transacao_id)
+    if (
+        autor_id is not None
+        and autor_id != usuario_id
+        and not _criada_por(sessao, transacao_id, autor_id)
+    ):
+        raise TransacaoDeOutroAutor
+    sessao.delete(transacao)
+    registrar_acao(
+        sessao, usuario_id, autor_id or usuario_id, ENTIDADE, transacao_id, Acao.EXCLUIU
+    )
     sessao.commit()
+
+
+def _criada_por(sessao: Session, transacao_id: uuid.UUID, autor_id: uuid.UUID) -> bool:
+    return (
+        sessao.scalar(
+            select(Auditoria.id).where(
+                Auditoria.entidade == ENTIDADE,
+                Auditoria.registro_id == transacao_id,
+                Auditoria.autor_id == autor_id,
+                Auditoria.acao == Acao.CRIOU,
+            )
+        )
+        is not None
+    )
 
 
 def lancar_gastos_fixos(sessao: Session, hoje: date | None = None) -> int:

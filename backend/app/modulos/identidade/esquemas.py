@@ -1,5 +1,6 @@
 import re
 import uuid
+from datetime import datetime
 from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, StringConstraints
@@ -86,3 +87,43 @@ class TokenSaida(BaseModel):
     access_token: str
     token_type: str = "bearer"
     expira_em: int
+
+
+class ConviteEntrada(BaseModel):
+    telefone: Telefone
+
+
+class ConviteRecebidoSaida(BaseModel):
+    id_titular: uuid.UUID
+    nome_titular: str
+    status: str
+    data_convite: datetime
+
+
+class DesafioWebauthnSaida(BaseModel):
+    desafio: str
+
+
+class EntradaRegistroWebauthn(BaseModel):
+    usuario_telefone: Telefone
+
+
+class SaidaRegistroWebauthn(BaseModel):
+    desafio: str
+
+
+class EntradaFinalizarRegistroWebauthn(BaseModel):
+    id_usuario_acompanhante: uuid.UUID
+    credential_public_key: str
+    credential_id: str
+    counter: int
+
+
+class EntradaLoginWebauthn(BaseModel):
+    usuario_telefone: Telefone
+    credencial_id: str
+
+
+class SaidaLoginWebauthn(BaseModel):
+    sucesso: bool = True
+    mensagem: str = "Biometria liberada."
