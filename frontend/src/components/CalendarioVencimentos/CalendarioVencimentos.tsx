@@ -158,84 +158,87 @@ export const CalendarioVencimentos: React.FC<CalendarioVencimentosProps> = ({
         </span>
       </div>
 
-      <div className={styles.diasSemana} aria-hidden="true">
-        {DIAS_SEMANA.map((dia) => (
-          <div key={dia} className={styles.nomeDiaSemana}>
-            {dia}
-          </div>
-        ))}
-      </div>
+      {/* Em celular muito estreito a grade rola para o lado, sem encolher os dias */}
+      <div className={styles.areaGrade}>
+        <div className={styles.diasSemana} aria-hidden="true">
+          {DIAS_SEMANA.map((dia) => (
+            <div key={dia} className={styles.nomeDiaSemana}>
+              {dia}
+            </div>
+          ))}
+        </div>
 
-      <div
-        className={styles.gradeDias}
-        role="group"
-        aria-label={`Dias de ${nomeMesAno}`}
-      >
-        {celulas.map((celula, idx) => {
-          if (celula.dia === null || celula.dataIso === null) {
+        <div
+          className={styles.gradeDias}
+          role="group"
+          aria-label={`Dias de ${nomeMesAno}`}
+        >
+          {celulas.map((celula, idx) => {
+            if (celula.dia === null || celula.dataIso === null) {
+              return (
+                <div
+                  key={`vazio-${idx}`}
+                  className={styles.celulaVazia}
+                  aria-hidden="true"
+                />
+              );
+            }
+
+            const dataIso = celula.dataIso;
+            const contasDia = contasPorDia[dataIso] || [];
+            const estados = estadosDoDia(contasDia);
+            const selecionado = diaSelecionado === dataIso;
+            const labelDia = `${formatarDataPorExtenso(dataIso)}: ${descreverContasDoDia(contasDia)}`;
+
             return (
-              <div
-                key={`vazio-${idx}`}
-                className={styles.celulaVazia}
-                aria-hidden="true"
-              />
+              <button
+                key={dataIso}
+                type="button"
+                className={`${styles.btnDia} ${contasDia.length > 0 ? styles.btnDiaComConta : ''} ${selecionado ? styles.btnDiaSelecionado : ''}`}
+                aria-label={labelDia}
+                aria-pressed={selecionado}
+                onClick={() => aoSelecionarDia(selecionado ? null : dataIso)}
+              >
+                <span className={styles.numeroDia}>{celula.dia}</span>
+
+                {estados.length > 0 && (
+                  <span className={styles.marcadores} aria-hidden="true">
+                    {estados.map((st) => {
+                      if (st === 'em_atraso') {
+                        return (
+                          <span
+                            key={st}
+                            className={`${styles.marcador} ${styles.marcadorAtraso}`}
+                          >
+                            <IconAlert size={14} />
+                          </span>
+                        );
+                      }
+                      if (st === 'a_vencer') {
+                        return (
+                          <span
+                            key={st}
+                            className={`${styles.marcador} ${styles.marcadorAVencer}`}
+                          >
+                            <IconClock size={14} />
+                          </span>
+                        );
+                      }
+                      return (
+                        <span
+                          key={st}
+                          className={`${styles.marcador} ${styles.marcadorPaga}`}
+                        >
+                          <IconCheck size={14} />
+                        </span>
+                      );
+                    })}
+                  </span>
+                )}
+              </button>
             );
-          }
-
-          const dataIso = celula.dataIso;
-          const contasDia = contasPorDia[dataIso] || [];
-          const estados = estadosDoDia(contasDia);
-          const selecionado = diaSelecionado === dataIso;
-          const labelDia = `${formatarDataPorExtenso(dataIso)}: ${descreverContasDoDia(contasDia)}`;
-
-          return (
-            <button
-              key={dataIso}
-              type="button"
-              className={`${styles.btnDia} ${contasDia.length > 0 ? styles.btnDiaComConta : ''} ${selecionado ? styles.btnDiaSelecionado : ''}`}
-              aria-label={labelDia}
-              aria-pressed={selecionado}
-              onClick={() => aoSelecionarDia(selecionado ? null : dataIso)}
-            >
-              <span className={styles.numeroDia}>{celula.dia}</span>
-
-              {estados.length > 0 && (
-                <span className={styles.marcadores} aria-hidden="true">
-                  {estados.map((st) => {
-                    if (st === 'em_atraso') {
-                      return (
-                        <span
-                          key={st}
-                          className={`${styles.marcador} ${styles.marcadorAtraso}`}
-                        >
-                          <IconAlert size={14} />
-                        </span>
-                      );
-                    }
-                    if (st === 'a_vencer') {
-                      return (
-                        <span
-                          key={st}
-                          className={`${styles.marcador} ${styles.marcadorAVencer}`}
-                        >
-                          <IconClock size={14} />
-                        </span>
-                      );
-                    }
-                    return (
-                      <span
-                        key={st}
-                        className={`${styles.marcador} ${styles.marcadorPaga}`}
-                      >
-                        <IconCheck size={14} />
-                      </span>
-                    );
-                  })}
-                </span>
-              )}
-            </button>
-          );
-        })}
+          })}
+        </div>
       </div>
     </section>
   );
