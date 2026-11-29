@@ -6,6 +6,7 @@ import { Contas } from './pages/Contas/Contas';
 import { Inicio } from './pages/Inicio/Inicio';
 import { AnotarGasto } from './pages/AnotarGasto/AnotarGasto';
 import { Extrato } from './pages/Extrato/Extrato';
+import { Acompanhante } from './pages/Acompanhante/Acompanhante';
 import { estaAutenticado } from './servicos';
 import { TourAudioProvider } from './components/TourAudio/TourAudioProvider';
 
@@ -30,6 +31,9 @@ function ConteudoRotas() {
     case '/anotar-gasto':
     case '/novo-gasto':
       return estaAutenticado() ? <AnotarGasto /> : <BoasVindas />;
+    case '/acompanhante':
+    case '/familia':
+      return estaAutenticado() ? <Acompanhante /> : <BoasVindas />;
     case '/contas':
     case '/':
     default:

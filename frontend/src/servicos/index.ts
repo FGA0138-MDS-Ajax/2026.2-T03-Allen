@@ -4,3 +4,4 @@ export * from './contas';
 export * from './transacoes';
 export * from './categorias';
 export * from './biometria';
+export * from './acompanhante';
