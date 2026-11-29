@@ -21,7 +21,6 @@ vi.mock('../../servicos', () => ({
   jaPerguntouBiometria: vi.fn(),
   marcarBiometriaPerguntada: vi.fn(),
   mensagemErroBiometria: vi.fn(),
-  pedirDesafioBiometria: vi.fn(),
   telefoneDaBiometria: vi.fn(),
   estaAutenticado: vi.fn(),
   limparSessao: vi.fn(),
@@ -104,9 +103,6 @@ describe('Entrar com digital ou rosto (RF02)', () => {
     vi.mocked(servicos.biometriaDisponivel).mockResolvedValue(true);
     vi.mocked(servicos.jaPerguntouBiometria).mockReturnValue(false);
     vi.mocked(servicos.telefoneDaBiometria).mockReturnValue(null);
-    vi.mocked(servicos.pedirDesafioBiometria).mockResolvedValue(
-      'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4'
-    );
     vi.mocked(servicos.entrarComPin).mockResolvedValue(token);
   });
 
@@ -197,12 +193,7 @@ describe('Entrar com digital ou rosto (RF02)', () => {
       await screen.findByRole('heading', { name: /entrar com a digital/i })
     ).toBeInTheDocument();
     expect(mockNavegar).not.toHaveBeenCalled();
-    // O desafio vem antes do PIN, para o token do PIN continuar valendo
-    expect(
-      vi.mocked(servicos.pedirDesafioBiometria).mock.invocationCallOrder[0]
-    ).toBeLessThan(
-      vi.mocked(servicos.entrarComPin).mock.invocationCallOrder[0]
-    );
+    expect(servicos.entrarComPin).toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: /agora não/i }));
 
@@ -225,10 +216,7 @@ describe('Entrar com digital ou rosto (RF02)', () => {
     );
 
     expect(await screen.findByText(/pronto!/i)).toBeInTheDocument();
-    expect(servicos.ativarBiometria).toHaveBeenCalledWith(
-      'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4',
-      '(61) 99999-8888'
-    );
+    expect(servicos.ativarBiometria).toHaveBeenCalledWith('(61) 99999-8888');
     fireEvent.click(screen.getByRole('button', { name: /continuar/i }));
     expect(mockNavegar).toHaveBeenCalledWith('/inicio');
   });
@@ -240,16 +228,14 @@ describe('Entrar com digital ou rosto (RF02)', () => {
     digitarPinEEntrar();
 
     await waitFor(() => expect(mockNavegar).toHaveBeenCalledWith('/inicio'));
-    expect(servicos.pedirDesafioBiometria).not.toHaveBeenCalled();
+    expect(servicos.ativarBiometria).not.toHaveBeenCalled();
     expect(
       screen.queryByRole('heading', { name: /entrar com a digital/i })
     ).not.toBeInTheDocument();
   });
 
-  it('segue para o início se a API não der o desafio', async () => {
-    vi.mocked(servicos.pedirDesafioBiometria).mockRejectedValue(
-      new Error('fora do ar')
-    );
+  it('segue para o início se o aparelho não tiver leitor biométrico', async () => {
+    vi.mocked(servicos.biometriaDisponivel).mockResolvedValue(false);
 
     render(<Entrar />);
     digitarPinEEntrar();
