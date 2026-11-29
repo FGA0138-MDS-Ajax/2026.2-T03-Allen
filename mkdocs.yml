@@ -64,6 +64,9 @@ nav:
           - Validação dos critérios: qualidade/sprint-4/validacao-criterios.md
           - Persona de teste: qualidade/sprint-4/persona.md
           - Roteiro do teste com usuário: qualidade/sprint-4/roteiro-teste-usuario.md
+      - Sprint 5:
+          - Relatório: qualidade/sprint-5/relatorio.md
+          - Validação dos critérios: qualidade/sprint-5/validacao-criterios.md
   - Testes:
       - Registro de testes: testes/README.md
       - PR 83 · RF05 tour em áudio: testes/pr-83-rf05-tour-audio.md
