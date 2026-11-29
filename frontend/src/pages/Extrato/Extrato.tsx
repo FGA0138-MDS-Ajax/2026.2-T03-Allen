@@ -27,6 +27,9 @@ import { reaisPorExtenso } from '../../utils/valorPorExtenso';
 
 type FiltroTipo = 'todos' | 'gastos' | 'contas' | 'entradas';
 
+/** Origem do gasto fixo lançado sozinho na data da conta (RF18). */
+const ORIGEM_AUTOMATICA = 'recorrente';
+
 interface ItemExtrato {
   id: string; // id único
   lancamento?: Lancamento; // presente se for gasto ou entrada
@@ -433,6 +436,22 @@ export const Extrato: React.FC = () => {
                                   ? 'Conta Paga'
                                   : 'Conta Pendente'}
                           </span>
+                          {item.lancamento?.origem === ORIGEM_AUTOMATICA && (
+                            <>
+                              <span
+                                className={styles.pontoSeparador}
+                                aria-hidden="true"
+                              >
+                                •
+                              </span>
+                              <span
+                                className={styles.badgeAutomatico}
+                                title="O Vero lançou sozinho na data da conta fixa"
+                              >
+                                Automático
+                              </span>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>

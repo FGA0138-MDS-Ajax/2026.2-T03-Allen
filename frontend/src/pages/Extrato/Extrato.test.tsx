@@ -126,6 +126,37 @@ describe('Página Extrato de Movimentações', () => {
     expect(screen.queryByText('Conta de Luz')).not.toBeInTheDocument();
   });
 
+  it('marca como automático o gasto fixo lançado pelo Vero (RF18)', async () => {
+    prepararApiFalsa(
+      [
+        GASTO,
+        ENTRADA,
+        transacao({
+          id: 'fixo-1',
+          tipo: 'saida',
+          valor: '900.00',
+          data: `${mesAtual()}-05`,
+          descricao: 'Aluguel',
+          origem: 'recorrente',
+        }),
+      ],
+      { entradas: '3300.00', gastos: '950.00', contas: '185.50' }
+    );
+
+    render(<Extrato />);
+
+    expect(await screen.findByText('Aluguel')).toBeInTheDocument();
+    // Só o lançamento automático recebe a marca
+    expect(screen.getAllByText('Automático')).toHaveLength(1);
+    // E continua podendo ser alterado e apagado
+    expect(
+      screen.getByRole('button', { name: /alterar gasto de aluguel/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /apagar gasto de aluguel/i })
+    ).toBeInTheDocument();
+  });
+
   it('pede confirmação e apaga o gasto na API', async () => {
     render(<Extrato />);
 
