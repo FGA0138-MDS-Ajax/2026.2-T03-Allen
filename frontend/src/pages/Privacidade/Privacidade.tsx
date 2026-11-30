@@ -9,7 +9,7 @@ export const Privacidade: React.FC = () => {
   const { navegar } = useNavegacao();
 
   const voltar = () => {
-    navegar(estaAutenticado() ? '/contas' : '/boas-vindas');
+    navegar(estaAutenticado() ? '/inicio' : '/boas-vindas');
   };
 
   return (
@@ -65,18 +65,18 @@ export const Privacidade: React.FC = () => {
           </h2>
           <ul className={styles.lista}>
             <li>
-              <strong>PIN de 4 números:</strong> seu PIN nunca é guardado como
-              texto. Ele passa por uma proteção criptográfica antes de ser
+              <strong>PIN de 4 números:</strong> seu PIN nunca é guardado em
+              texto aberto. Ele fica embaralhado de forma segura antes de ser
               salvo.
             </li>
             <li>
               <strong>Digital ou rosto:</strong> quando você ativa a entrada por
               biometria, sua digital ou seu rosto continuam apenas no seu
-              celular. O Vero guarda somente uma chave pública de confirmação.
+              celular. O Vero guarda somente um código seguro de confirmação.
             </li>
             <li>
-              <strong>Conexão segura:</strong> todas as informações trafegam com
-              criptografia entre o seu aparelho e o servidor.
+              <strong>Conexão segura:</strong> todas as informações trafegam por
+              uma conexão protegida entre o seu aparelho e o Vero.
             </li>
           </ul>
         </section>
@@ -103,10 +103,9 @@ export const Privacidade: React.FC = () => {
             4. Pessoa de confiança (Acompanhante)
           </h2>
           <p className={styles.texto}>
-            Você escolhe se quer convidar um familiar ou amigo de confiança.
-            Você define se essa pessoa pode apenas consultar ou também ajudar a
-            anotar suas contas, e pode cancelar o acesso na hora que quiser pela
-            tela de Acompanhante.
+            Você escolhe se quer convidar um familiar ou amigo de confiança para
+            acompanhar e ajudar a anotar suas contas, e pode cancelar o acesso
+            na hora que quiser pela tela de Acompanhante.
           </p>
         </section>
 

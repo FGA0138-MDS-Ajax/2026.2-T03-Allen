@@ -160,7 +160,7 @@
 @media (max-width: 960px) {
   .linksNavegacao {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
   .navItem {
@@ -216,9 +216,10 @@
   .navItem {
     flex-direction: column;
     gap: 2px;
+    min-width: 0;
     min-height: var(--toque-teclado);
     padding: 6px 2px;
-    font-size: 16px;
+    font-size: clamp(13px, 3.6vw, 16px);
     text-align: center;
   }
 

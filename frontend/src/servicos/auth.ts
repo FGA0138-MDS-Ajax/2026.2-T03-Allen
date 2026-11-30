@@ -75,3 +75,39 @@ export const entrarComPin = async (
     throw erro;
   }
 };
+
+export interface RespostaEsqueciPin {
+  mensagem: string;
+  validade_minutos: number;
+}
+
+export const pedirCodigoRecuperacaoPin = async (
+  telefone: string
+): Promise<RespostaEsqueciPin> => {
+  const digitosTelefone = extrairDigitos(telefone);
+  return requisicao<RespostaEsqueciPin>('/api/v1/auth/pin/esqueci', {
+    method: 'POST',
+    body: JSON.stringify({ telefone: digitosTelefone }),
+  });
+};
+
+export const redefinirPinComCodigo = async (
+  telefone: string,
+  codigo: string,
+  novoPin: string
+): Promise<RespostaToken> => {
+  const digitosTelefone = extrairDigitos(telefone);
+  const resposta = await requisicao<RespostaToken>(
+    '/api/v1/auth/pin/redefinir',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        telefone: digitosTelefone,
+        codigo: codigo.trim(),
+        novo_pin: novoPin,
+      }),
+    }
+  );
+  salvarToken(resposta.access_token);
+  return resposta;
+};

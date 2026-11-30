@@ -16,6 +16,15 @@ const RouterContext = createContext<RouterContextType>({
   navegar: () => {},
 });
 
+const ROTAS_PUBLICAS_SESSAO = new Set([
+  '/entrar',
+  '/login',
+  '/cadastro',
+  '/boas-vindas',
+  '/bem-vindo',
+  '/privacidade',
+]);
+
 export function RouterProvider({ children }: { children: ReactNode }) {
   const [rota, setRota] = useState<string>(
     () => window.location.pathname || '/'
@@ -25,9 +34,20 @@ export function RouterProvider({ children }: { children: ReactNode }) {
     const handlePopState = () => {
       setRota(window.location.pathname || '/');
     };
+    const handleSessaoExpirada = () => {
+      const atual = window.location.pathname || '/';
+      if (!ROTAS_PUBLICAS_SESSAO.has(atual)) {
+        window.history.pushState({}, '', '/entrar');
+        setRota('/entrar');
+      }
+    };
 
     window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    window.addEventListener('vero:sessao-expirada', handleSessaoExpirada);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('vero:sessao-expirada', handleSessaoExpirada);
+    };
   }, []);
 
   const navegar = (caminho: string) => {

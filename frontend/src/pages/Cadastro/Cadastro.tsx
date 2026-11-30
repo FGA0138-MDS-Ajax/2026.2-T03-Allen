@@ -244,11 +244,9 @@ export const Cadastro = () => {
                 Ao criar sua conta, você concorda com a{' '}
                 <a
                   href="/privacidade"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className={styles.linkPrivacidade}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    navegar('/privacidade');
-                  }}
                 >
                   Política de Privacidade do Vero
                 </a>

@@ -97,6 +97,22 @@ export const Acompanhante: React.FC = () => {
   }, [carregarDados]);
 
   useEffect(() => {
+    const aoAlterarAcompanhante = () => {
+      setTitularAtivo(obterTitularAtivo());
+      void carregarDados();
+    };
+    window.addEventListener(
+      'vero:acompanhante-alterado',
+      aoAlterarAcompanhante
+    );
+    return () =>
+      window.removeEventListener(
+        'vero:acompanhante-alterado',
+        aoAlterarAcompanhante
+      );
+  }, [carregarDados]);
+
+  useEffect(() => {
     if (!paraRevogar) return;
     const aoTeclar = (evento: KeyboardEvent) => {
       if (evento.key === 'Escape') {
@@ -338,7 +354,9 @@ export const Acompanhante: React.FC = () => {
                       type="button"
                       className={styles.btnRevogar}
                       onClick={() => setParaRevogar(item)}
-                      disabled={acaoEmAndamentoId === item.id}
+                      disabled={
+                        acaoEmAndamentoId === item.id || Boolean(titularAtivo)
+                      }
                       aria-label={`Revogar acesso de ${item.usuario}`}
                     >
                       <IconAlert size={18} aria-hidden="true" />

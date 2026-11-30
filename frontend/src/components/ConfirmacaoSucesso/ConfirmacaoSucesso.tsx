@@ -66,6 +66,9 @@ export const ConfirmacaoSucesso: React.FC<ConfirmacaoSucessoProps> = ({
       aria-modal="true"
       aria-labelledby="confirmacao-titulo"
       aria-describedby="confirmacao-mensagem"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') (onContinuar ?? onIrParaInicio)();
+      }}
     >
       <div className={styles.modal}>
         <div className={styles.iconeCirculo} aria-hidden="true">

@@ -49,6 +49,7 @@ export const Inicio: React.FC = () => {
 
   const [contas, setContas] = useState<ContaSaida[]>([]);
   const [carregandoContas, setCarregandoContas] = useState(true);
+  const [erroContas, setErroContas] = useState(false);
   const [metaDigitada, setMetaDigitada] = useState<string>('');
   const [avisoMeta, setAvisoMeta] = useState<string>(
     'Quanto você deseja guardar no fim do mês.'
@@ -61,8 +62,9 @@ export const Inicio: React.FC = () => {
     try {
       const resultado = await listarContas();
       setContas(resultado);
+      setErroContas(false);
     } catch {
-      // Se a API falhar ou não estiver logado, segue com lista vazia
+      setErroContas(true);
     } finally {
       setCarregandoContas(false);
     }
@@ -338,6 +340,11 @@ export const Inicio: React.FC = () => {
               {carregandoContas ? (
                 <p style={{ color: 'var(--ardosia)', fontSize: 15 }}>
                   Carregando contas cadastradas...
+                </p>
+              ) : erroContas ? (
+                <p style={{ color: 'var(--ardosia)', fontSize: 15 }}>
+                  Não foi possível carregar suas contas agora. Tente atualizar a
+                  página.
                 </p>
               ) : contasMaisProximas.length === 0 ? (
                 <p style={{ color: 'var(--ardosia)', fontSize: 15 }}>
@@ -615,6 +622,27 @@ export const Inicio: React.FC = () => {
               >
                 Gerenciar acompanhante
               </button>
+              <a
+                href="/privacidade"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navegar('/privacidade');
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: '100%',
+                  minHeight: 48,
+                  marginTop: 8,
+                  color: 'var(--violeta-profundo)',
+                  fontWeight: 700,
+                  fontSize: 16,
+                  textDecoration: 'underline',
+                }}
+              >
+                Privacidade e segurança dos seus dados
+              </a>
             </section>
           </div>
         </div>
@@ -626,6 +654,12 @@ export const Inicio: React.FC = () => {
           role="dialog"
           aria-modal="true"
           aria-labelledby="titulo-modal-excluir"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              setErroExclusao(null);
+              setGastoParaExcluir(null);
+            }
+          }}
           style={{
             position: 'fixed',
             inset: 0,
@@ -634,6 +668,7 @@ export const Inicio: React.FC = () => {
             alignItems: 'center',
             justifyContent: 'center',
             padding: 16,
+            overflowY: 'auto',
             zIndex: 1000,
           }}
         >
@@ -644,6 +679,9 @@ export const Inicio: React.FC = () => {
               padding: 24,
               maxWidth: 400,
               width: '100%',
+              margin: 'auto',
+              maxHeight: 'calc(100vh - 32px)',
+              overflowY: 'auto',
               display: 'flex',
               flexDirection: 'column',
               gap: 16,

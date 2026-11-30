@@ -22,9 +22,11 @@ const CONFIG_STATUS: Record<
 export const AlertaStatus: React.FC<AlertaStatusProps> = ({
   tipo,
   children,
-  role = 'status',
+  role,
 }) => {
   const { icone, label } = CONFIG_STATUS[tipo];
+  const roleResolvido = role ?? (tipo === 'erro' ? 'alert' : 'status');
+  const ariaLive = roleResolvido === 'alert' ? 'assertive' : 'polite';
   // Leitores de tela ignoram região viva que já nasce com texto: a região entra
   // vazia e o conteúdo chega logo depois, para ser anunciado (RF20 / #100)
   const [pronto, setPronto] = useState(false);
@@ -34,8 +36,8 @@ export const AlertaStatus: React.FC<AlertaStatusProps> = ({
 
   return (
     <div
-      role={role}
-      aria-live="polite"
+      role={roleResolvido}
+      aria-live={ariaLive}
       className={`${styles.alerta} ${styles[tipo]}`}
     >
       {pronto && (

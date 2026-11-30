@@ -46,6 +46,8 @@ export const salvarToken = (token: string): void => {
 export const limparSessao = (): void => {
   localStorage.removeItem(CHAVE_TOKEN);
   localStorage.removeItem(CHAVE_SESSAO);
+  localStorage.removeItem('vero_token_proprio');
+  localStorage.removeItem('vero_titular_ativo');
   try {
     sessionStorage.removeItem('vero_token_proprio');
     sessionStorage.removeItem('vero_titular_ativo');
@@ -116,17 +118,44 @@ export const requisicao = async <T>(
         resposta.status === 504
       ) {
         mensagemErro =
-          'O servidor backend (porta 8000) não está em execução neste computador. Inicie o backend ou verifique a conexão.';
+          'O serviço do Vero está temporariamente indisponível. Tente novamente em instantes.';
       } else if (resposta.status === 500) {
         mensagemErro =
-          'Ocorreu um erro interno no servidor (500). Verifique os logs do backend.';
+          'Não foi possível concluir sua ação agora. Tente novamente em alguns instantes.';
       } else if (resposta.statusText) {
         mensagemErro = resposta.statusText;
       }
     }
 
     if (resposta.status === 401) {
-      limparSessao();
+      let tokenProprio: string | null = null;
+      try {
+        tokenProprio =
+          localStorage.getItem('vero_token_proprio') ||
+          sessionStorage.getItem('vero_token_proprio');
+      } catch {
+        tokenProprio = null;
+      }
+
+      if (tokenProprio) {
+        localStorage.removeItem('vero_token_proprio');
+        localStorage.removeItem('vero_titular_ativo');
+        try {
+          sessionStorage.removeItem('vero_token_proprio');
+          sessionStorage.removeItem('vero_titular_ativo');
+        } catch {
+          // Ignora storage indisponível
+        }
+        salvarToken(tokenProprio);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('vero:acompanhante-alterado'));
+        }
+      } else {
+        limparSessao();
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('vero:sessao-expirada'));
+        }
+      }
     }
 
     throw new ErroApi(resposta.status, mensagemErro, errosCampos);

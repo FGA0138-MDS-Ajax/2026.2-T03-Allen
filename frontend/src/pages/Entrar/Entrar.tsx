@@ -17,6 +17,8 @@ import {
   jaPerguntouBiometria,
   marcarBiometriaPerguntada,
   mensagemErroBiometria,
+  pedirCodigoRecuperacaoPin,
+  redefinirPinComCodigo,
   telefoneDaBiometria,
 } from '../../servicos';
 import { formatarCelular, validarCelular } from '../../utils/telefone';
@@ -28,12 +30,22 @@ export const Entrar = () => {
   // Quem ativou a digital neste aparelho já encontra o próprio celular
   const [celular, setCelular] = useState(() => {
     const salvo = telefoneDaBiometria();
-    return salvo ? formatarCelular(salvo) : '(61) 99999-8888';
+    return salvo ? formatarCelular(salvo) : '';
   });
   const [pin, setPin] = useState('');
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
   const campoCelularRef = useRef<HTMLInputElement>(null);
+
+  // Fluxo "Esqueci meu PIN" (RF04 / backend /pin/esqueci e /pin/redefinir)
+  const [modoRecuperacao, setModoRecuperacao] = useState<
+    'fechado' | 'pedir_codigo' | 'redefinir'
+  >('fechado');
+  const [codigoRecuperacao, setCodigoRecuperacao] = useState('');
+  const [novoPin, setNovoPin] = useState('');
+  const [mensagemRecuperacao, setMensagemRecuperacao] = useState<string | null>(
+    null
+  );
 
   // Entrar com digital ou rosto (RF02): o botão só aparece no aparelho que já
   // ativou e tem leitor biométrico
@@ -147,19 +159,71 @@ export const Entrar = () => {
     }
   };
 
+  const solicitarCodigoPin = async () => {
+    if (!celular.trim() || !validarCelular(celular)) {
+      setErro('Digite o número de celular com DDD usado no seu cadastro.');
+      return;
+    }
+    setCarregando(true);
+    setErro(null);
+    setMensagemRecuperacao(null);
+    try {
+      const resp = await pedirCodigoRecuperacaoPin(celular);
+      setMensagemRecuperacao(resp.mensagem);
+      setModoRecuperacao('redefinir');
+    } catch (e) {
+      setErro(
+        e instanceof ErroApi
+          ? e.detalhe
+          : 'Não foi possível enviar o código agora. Tente novamente.'
+      );
+    } finally {
+      setCarregando(false);
+    }
+  };
+
+  const confirmarRedefinicaoPin = async () => {
+    if (!/^\d{6}$/.test(codigoRecuperacao.trim())) {
+      setErro('Digite os 6 números do código enviado para o seu e-mail.');
+      return;
+    }
+    if (!/^\d{4}$/.test(novoPin.trim())) {
+      setErro('Escolha um novo PIN com exatamente 4 números.');
+      return;
+    }
+    setCarregando(true);
+    setErro(null);
+    try {
+      await redefinirPinComCodigo(celular, codigoRecuperacao, novoPin);
+      navegar('/inicio');
+    } catch (e) {
+      setErro(
+        e instanceof ErroApi
+          ? e.detalhe
+          : 'Não foi possível redefinir seu PIN. Confira o código e tente novamente.'
+      );
+    } finally {
+      setCarregando(false);
+    }
+  };
+
   // Suporte à digitação pelo teclado físico do computador
   useEffect(() => {
     const tratarTeclaPressionada = (evento: KeyboardEvent) => {
-      // Na pergunta da digital não há PIN para digitar
-      if (oferta !== 'nao') return;
+      // Na pergunta da digital ou na recuperação de PIN não há captura global de PIN
+      if (oferta !== 'nao' || modoRecuperacao !== 'fechado') return;
       // Se o usuário estiver focado no campo de celular, o input nativo cuida da digitação
       const elementoAtivo = document.activeElement;
+      const tagAtiva = elementoAtivo?.tagName;
       const estaNoInputCelular =
         elementoAtivo &&
-        elementoAtivo.tagName === 'INPUT' &&
+        tagAtiva === 'INPUT' &&
         elementoAtivo !== document.body;
+      const estaEmControleInterativo =
+        tagAtiva === 'BUTTON' || tagAtiva === 'A';
 
       if (evento.key === 'Enter') {
+        if (estaEmControleInterativo) return;
         evento.preventDefault();
         if (pin.length === 4) {
           entrar();
@@ -186,7 +250,7 @@ export const Entrar = () => {
     window.addEventListener('keydown', tratarTeclaPressionada);
     return () => window.removeEventListener('keydown', tratarTeclaPressionada);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [celular, pin, carregando, oferta]);
+  }, [celular, pin, carregando, oferta, modoRecuperacao]);
 
   if (oferta !== 'nao') {
     return (
@@ -329,78 +393,190 @@ export const Entrar = () => {
             </div>
           )}
 
-          <div style={{ marginBottom: 24 }}>
-            <CampoTexto
-              ref={campoCelularRef}
-              rotulo="Número de celular"
-              placeholder="(61) 99999-8888"
-              type="tel"
-              inputMode="numeric"
-              maxLength={15}
-              value={celular}
-              onChange={(e) => {
-                setCelular(formatarCelular(e.target.value));
-                if (erro) setErro(null);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && validarCelular(celular)) {
-                  e.preventDefault();
-                  campoCelularRef.current?.blur();
-                }
-              }}
-            />
-          </div>
+          {modoRecuperacao !== 'fechado' ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              {mensagemRecuperacao && (
+                <AlertaStatus tipo="sucesso">
+                  {mensagemRecuperacao}
+                </AlertaStatus>
+              )}
 
-          <div style={{ marginBottom: 16 }}>
-            <span
-              style={{
-                display: 'block',
-                fontSize: 16,
-                fontWeight: 700,
-                color: 'var(--ardosia)',
-                marginBottom: 8,
-              }}
-            >
-              Seu PIN de 4 números
-            </span>
+              <CampoTexto
+                rotulo="Número de celular cadastrado"
+                placeholder="(61) 99999-8888"
+                type="tel"
+                inputMode="numeric"
+                maxLength={15}
+                value={celular}
+                onChange={(e) => {
+                  setCelular(formatarCelular(e.target.value));
+                  if (erro) setErro(null);
+                }}
+              />
 
-            <div
-              className={styles.pinDisplay}
-              tabIndex={0}
-              role="textbox"
-              aria-label={`PIN: ${pin.length} de 4 dígitos preenchidos. Digite os 4 números no teclado.`}
-              onClick={() => {
-                // Ao clicar no PIN, garante que o campo de celular perca o foco
-                if (document.activeElement instanceof HTMLElement) {
-                  document.activeElement.blur();
-                }
-              }}
-            >
-              {[0, 1, 2, 3].map((i) => (
-                <div
-                  key={i}
-                  className={`${styles.pinDigito} ${
-                    pin.length > i ? styles.pinDigitoPreenchido : ''
-                  }`}
-                >
-                  {pin.length > i ? '●' : ''}
-                </div>
-              ))}
+              {modoRecuperacao === 'pedir_codigo' ? (
+                <>
+                  <p className={styles.subtitulo} style={{ margin: 0 }}>
+                    Enviaremos um código de 6 números para o e-mail cadastrado
+                    na sua conta.
+                  </p>
+                  <Botao
+                    variant="primary"
+                    fullWidth
+                    carregando={carregando}
+                    onClick={solicitarCodigoPin}
+                  >
+                    Enviar código por e-mail
+                  </Botao>
+                </>
+              ) : (
+                <>
+                  <CampoTexto
+                    rotulo="Código de 6 números recebido no e-mail"
+                    placeholder="123456"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={codigoRecuperacao}
+                    onChange={(e) => {
+                      setCodigoRecuperacao(
+                        e.target.value.replace(/\D/g, '').slice(0, 6)
+                      );
+                      if (erro) setErro(null);
+                    }}
+                  />
+                  <CampoTexto
+                    rotulo="Novo PIN de 4 números"
+                    placeholder="4 números fáceis de lembrar"
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={4}
+                    value={novoPin}
+                    onChange={(e) => {
+                      setNovoPin(e.target.value.replace(/\D/g, '').slice(0, 4));
+                      if (erro) setErro(null);
+                    }}
+                  />
+                  <Botao
+                    variant="primary"
+                    fullWidth
+                    carregando={carregando}
+                    onClick={confirmarRedefinicaoPin}
+                  >
+                    Salvar novo PIN e entrar
+                  </Botao>
+                </>
+              )}
+
+              <Botao
+                variant="secondary"
+                fullWidth
+                disabled={carregando}
+                onClick={() => {
+                  setModoRecuperacao('fechado');
+                  setCodigoRecuperacao('');
+                  setNovoPin('');
+                  setMensagemRecuperacao(null);
+                  setErro(null);
+                }}
+              >
+                Voltar para entrar com PIN
+              </Botao>
             </div>
-          </div>
+          ) : (
+            <>
+              <div style={{ marginBottom: 24 }}>
+                <CampoTexto
+                  ref={campoCelularRef}
+                  rotulo="Número de celular"
+                  placeholder="(61) 99999-8888"
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={15}
+                  value={celular}
+                  onChange={(e) => {
+                    setCelular(formatarCelular(e.target.value));
+                    if (erro) setErro(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && validarCelular(celular)) {
+                      e.preventDefault();
+                      campoCelularRef.current?.blur();
+                    }
+                  }}
+                />
+              </div>
 
-          <TecladoNumerico onDigito={digitarPin} onApagar={apagarPin} />
+              <div style={{ marginBottom: 16 }}>
+                <span
+                  style={{
+                    display: 'block',
+                    fontSize: 16,
+                    fontWeight: 700,
+                    color: 'var(--ardosia)',
+                    marginBottom: 8,
+                  }}
+                >
+                  Seu PIN de 4 números
+                </span>
 
-          <div style={{ marginTop: 24 }}>
-            <Botao
-              variant="primary"
-              fullWidth
-              disabled={pin.length !== 4 || carregando}
-              onClick={entrar}
-            >
-              {carregando ? 'Entrando no Vero...' : 'Entrar'}
-            </Botao>
-          </div>
+                <div
+                  className={styles.pinDisplay}
+                  tabIndex={0}
+                  role="textbox"
+                  aria-label={`PIN: ${pin.length} de 4 dígitos preenchidos. Digite os 4 números no teclado.`}
+                  onClick={() => {
+                    // Ao clicar no PIN, garante que o campo de celular perca o foco
+                    if (document.activeElement instanceof HTMLElement) {
+                      document.activeElement.blur();
+                    }
+                  }}
+                >
+                  {[0, 1, 2, 3].map((i) => (
+                    <div
+                      key={i}
+                      className={`${styles.pinDigito} ${
+                        pin.length > i ? styles.pinDigitoPreenchido : ''
+                      }`}
+                    >
+                      {pin.length > i ? '●' : ''}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <TecladoNumerico onDigito={digitarPin} onApagar={apagarPin} />
+
+              <div
+                style={{
+                  marginTop: 24,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 12,
+                }}
+              >
+                <Botao
+                  variant="primary"
+                  fullWidth
+                  disabled={pin.length !== 4 || carregando}
+                  onClick={entrar}
+                >
+                  {carregando ? 'Entrando no Vero...' : 'Entrar'}
+                </Botao>
+                <Botao
+                  variant="secondary"
+                  fullWidth
+                  disabled={carregando}
+                  onClick={() => {
+                    setErro(null);
+                    setAviso(null);
+                    setModoRecuperacao('pedir_codigo');
+                  }}
+                >
+                  Esqueci meu PIN
+                </Botao>
+              </div>
+            </>
+          )}
         </section>
       </main>
     </div>

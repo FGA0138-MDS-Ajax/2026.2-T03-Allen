@@ -59,7 +59,7 @@ describe('Página Privacidade', () => {
     expect(window.location.pathname).toBe('/boas-vindas');
   });
 
-  it('volta para contas quando o usuário está autenticado', async () => {
+  it('volta para o início quando o usuário está autenticado', async () => {
     localStorage.setItem('vero_token', 'token-teste');
     const user = userEvent.setup();
     render(
@@ -71,6 +71,6 @@ describe('Página Privacidade', () => {
     await user.click(
       screen.getByRole('button', { name: /Voltar para o Vero/i })
     );
-    expect(window.location.pathname).toBe('/contas');
+    expect(window.location.pathname).toBe('/inicio');
   });
 });

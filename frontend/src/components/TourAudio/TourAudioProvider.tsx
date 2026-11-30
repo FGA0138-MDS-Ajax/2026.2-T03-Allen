@@ -11,6 +11,7 @@ const ROTAS_PUBLICAS = [
   '/cadastro',
   '/login',
   '/entrar',
+  '/privacidade',
 ];
 
 /**

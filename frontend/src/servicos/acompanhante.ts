@@ -74,9 +74,17 @@ export const aceitarConviteTitular = (
     { method: 'POST' }
   );
 
+const notificarAlteracaoAcompanhante = (): void => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('vero:acompanhante-alterado'));
+  }
+};
+
 export const obterTitularAtivo = (): TitularAtivo | null => {
   try {
-    const bruto = sessionStorage.getItem(CHAVE_TITULAR_ATIVO);
+    const bruto =
+      localStorage.getItem(CHAVE_TITULAR_ATIVO) ||
+      sessionStorage.getItem(CHAVE_TITULAR_ATIVO);
     if (!bruto) return null;
     const parsed = JSON.parse(bruto) as TitularAtivo;
     if (
@@ -103,41 +111,53 @@ export const entrarComoAcompanhante = async (
   );
 
   try {
-    if (tokenAtual && !sessionStorage.getItem(CHAVE_TOKEN_PROPRIO)) {
-      sessionStorage.setItem(CHAVE_TOKEN_PROPRIO, tokenAtual);
+    if (tokenAtual && !localStorage.getItem(CHAVE_TOKEN_PROPRIO)) {
+      localStorage.setItem(CHAVE_TOKEN_PROPRIO, tokenAtual);
     }
-    sessionStorage.setItem(
+    localStorage.setItem(
       CHAVE_TITULAR_ATIVO,
       JSON.stringify({ id: idTitular, nome: nomeTitular })
     );
+    sessionStorage.removeItem(CHAVE_TOKEN_PROPRIO);
+    sessionStorage.removeItem(CHAVE_TITULAR_ATIVO);
   } catch {
-    // Segue mesmo se sessionStorage não estiver disponível
+    // Segue mesmo se storage não estiver disponível
   }
 
   salvarToken(resposta.access_token);
+  notificarAlteracaoAcompanhante();
   return resposta;
 };
 
 export const voltarParaMinhaConta = (): boolean => {
   try {
-    const tokenProprio = sessionStorage.getItem(CHAVE_TOKEN_PROPRIO);
+    const tokenProprio =
+      localStorage.getItem(CHAVE_TOKEN_PROPRIO) ||
+      sessionStorage.getItem(CHAVE_TOKEN_PROPRIO);
+    localStorage.removeItem(CHAVE_TOKEN_PROPRIO);
+    localStorage.removeItem(CHAVE_TITULAR_ATIVO);
     sessionStorage.removeItem(CHAVE_TOKEN_PROPRIO);
     sessionStorage.removeItem(CHAVE_TITULAR_ATIVO);
     if (tokenProprio) {
       salvarToken(tokenProprio);
+      notificarAlteracaoAcompanhante();
       return true;
     }
   } catch {
     // Ignora storage indisponível
   }
+  notificarAlteracaoAcompanhante();
   return false;
 };
 
 export const limparEstadoAcompanhante = (): void => {
   try {
+    localStorage.removeItem(CHAVE_TOKEN_PROPRIO);
+    localStorage.removeItem(CHAVE_TITULAR_ATIVO);
     sessionStorage.removeItem(CHAVE_TOKEN_PROPRIO);
     sessionStorage.removeItem(CHAVE_TITULAR_ATIVO);
   } catch {
     // Ignora storage indisponível
   }
+  notificarAlteracaoAcompanhante();
 };

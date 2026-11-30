@@ -70,7 +70,7 @@
   cursor: pointer;
   font-weight: 700;
   color: var(--violeta-profundo);
-  min-height: 44px;
+  min-height: var(--toque-minimo);
   display: flex;
   align-items: center;
 }
