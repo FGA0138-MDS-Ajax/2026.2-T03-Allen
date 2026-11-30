@@ -12,6 +12,7 @@ import {
   IconPlus,
   IconClock,
   IconHome,
+  IconInvestimento,
   IconLogout,
   IconSpeaker,
   IconProps,
@@ -60,6 +61,13 @@ const ITENS_MENU: ItemMenu[] = [
     curto: 'Contas',
     Icone: IconBills,
     rotasAtivas: ['/contas', '/'],
+  },
+  {
+    rota: '/investimentos',
+    nome: 'Investimentos',
+    curto: 'Investir',
+    Icone: IconInvestimento,
+    rotasAtivas: ['/investimentos'],
   },
 ];
 
