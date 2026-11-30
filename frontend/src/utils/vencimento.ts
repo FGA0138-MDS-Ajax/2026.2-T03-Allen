@@ -24,6 +24,19 @@ export function paraIso(data: Date): string {
   return `${data.getFullYear()}-${doisDigitos(data.getMonth() + 1)}-${doisDigitos(data.getDate())}`;
 }
 
+/**
+ * Dia em que a conta pesa no saldo, como na API (#187): o do pagamento, quando ela foi
+ * paga antes de vencer; senão, o do vencimento.
+ */
+export function diaDaContaNoSaldo(conta: {
+  vencimento_em: string;
+  pagamento_em?: string | null;
+}): string {
+  if (!conta.pagamento_em) return conta.vencimento_em;
+  const pagamento = paraIso(new Date(conta.pagamento_em));
+  return pagamento < conta.vencimento_em ? pagamento : conta.vencimento_em;
+}
+
 /** "2026-10-01" -> "01/10/2026" */
 export function isoParaBr(iso: string): string {
   const [ano, mes, dia] = iso.split('-');

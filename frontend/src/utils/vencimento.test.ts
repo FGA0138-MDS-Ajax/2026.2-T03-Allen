@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  diaDaContaNoSaldo,
   isoParaBr,
   mensagemVencimentoAntigo,
   paraIso,
@@ -54,5 +55,34 @@ describe('vencimento das contas', () => {
       expect(vencimentoPorDiaEMes(31, 2, hoje)).toBe('2027-02-28');
       expect(vencimentoPorDiaEMes(31, 2, em(2028, 1, 5))).toBe('2028-02-29');
     });
+  });
+});
+
+describe('dia da conta no saldo (#187)', () => {
+  const pagaEm = (ano: number, mes: number, dia: number) =>
+    new Date(ano, mes - 1, dia, 15, 0).toISOString();
+
+  it('conta pendente pesa no dia do vencimento', () => {
+    expect(
+      diaDaContaNoSaldo({ vencimento_em: '2026-12-10', pagamento_em: null })
+    ).toBe('2026-12-10');
+  });
+
+  it('conta paga antes de vencer pesa no dia do pagamento', () => {
+    expect(
+      diaDaContaNoSaldo({
+        vencimento_em: '2026-12-10',
+        pagamento_em: pagaEm(2026, 11, 20),
+      })
+    ).toBe('2026-11-20');
+  });
+
+  it('conta paga com atraso continua no dia do vencimento', () => {
+    expect(
+      diaDaContaNoSaldo({
+        vencimento_em: '2026-10-28',
+        pagamento_em: pagaEm(2026, 11, 3),
+      })
+    ).toBe('2026-10-28');
   });
 });

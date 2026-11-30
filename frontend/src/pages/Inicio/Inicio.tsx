@@ -21,7 +21,7 @@ import { useNavegacao } from '../../router';
 import { useTempoReal } from '../../hooks/useTempoReal';
 import { parsearValorMonetario } from '../../utils/nfce';
 import { reaisPorExtenso } from '../../utils/valorPorExtenso';
-import { paraIso } from '../../utils/vencimento';
+import { diaDaContaNoSaldo, paraIso } from '../../utils/vencimento';
 import { listarContas, ContaSaida } from '../../servicos';
 import {
   useDadosDoMes,
@@ -90,8 +90,8 @@ export const Inicio: React.FC = () => {
       .slice(0, 3);
   }, [contas]);
 
-  // Saldo calculado pela API (RF19): entradas − gastos − contas do mês. Pagar uma
-  // conta não muda o saldo (RF30), e o saldo pode ficar negativo.
+  // Saldo calculado pela API (RF19): entradas − gastos − contas do mês. A conta paga
+  // antes de vencer conta no mês do pagamento (#187), e o saldo pode ficar negativo.
   const entradasFixas = resumo.entradas;
   const totalContasDoMesCentavos = resumo.contas;
   const gastosAnotados = resumo.gastos;
@@ -117,10 +117,11 @@ export const Inicio: React.FC = () => {
   // Pontos do gráfico de saldo dia a dia, incluindo contas a pagar do mês (#189)
   const pontos = useMemo(() => {
     const contasDoMes = contas
-      .filter((c) => c.vencimento_em.startsWith(hoje.mes))
-      .map((c) => ({
-        dia: Number(c.vencimento_em.slice(8, 10)),
-        centavos: Math.round(Number(c.valor) * 100),
+      .map((c) => ({ conta: c, data: diaDaContaNoSaldo(c) }))
+      .filter(({ data }) => data.startsWith(hoje.mes))
+      .map(({ conta, data }) => ({
+        dia: Number(data.slice(8, 10)),
+        centavos: Math.round(Number(conta.valor) * 100),
       }));
     return saldoPorDia(estado.itens, hoje.dia, {
       contasDoMes,
