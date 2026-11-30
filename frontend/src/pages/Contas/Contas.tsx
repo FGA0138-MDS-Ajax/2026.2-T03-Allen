@@ -7,6 +7,7 @@ import React, {
 } from 'react';
 import { reaisPorExtenso } from '../../utils/valorPorExtenso';
 import {
+  diaDaContaNoSaldo,
   MESES,
   mensagemVencimentoAntigo,
   paraIso,
@@ -351,11 +352,6 @@ export const Contas: React.FC = () => {
           if (c.vencimento_em <= fimDoMes) totalAVencer += v;
         } else if (c.status === 'em_atraso') {
           totalAtraso += v;
-        } else if (
-          c.status === 'paga' &&
-          c.vencimento_em.startsWith(mesAtualIso)
-        ) {
-          totalPago += v;
         }
       });
     } else {
@@ -363,12 +359,24 @@ export const Contas: React.FC = () => {
         const v = Number(c.valor);
         if (c.status === 'a_vencer') totalAVencer += v;
         else if (c.status === 'em_atraso') totalAtraso += v;
-        else if (c.status === 'paga') totalPago += v;
       });
     }
 
+    const periodoDasPagas: FiltroPeriodo =
+      periodo.modo === 'todos'
+        ? { ...periodo, modo: 'mes', mes: mesAtualIso }
+        : periodo;
+    contas.forEach((c) => {
+      if (
+        c.status === 'paga' &&
+        dataNoPeriodo(diaDaContaNoSaldo(c), periodoDasPagas)
+      ) {
+        totalPago += Number(c.valor);
+      }
+    });
+
     return { totalAVencer, totalAtraso, totalPago };
-  }, [contas, contasNoPeriodo, periodo.modo, mesAtualIso]);
+  }, [contas, contasNoPeriodo, periodo, mesAtualIso]);
 
   const contasFiltradas = useMemo(() => {
     if (filtro === 'todas') return contasNoPeriodo;

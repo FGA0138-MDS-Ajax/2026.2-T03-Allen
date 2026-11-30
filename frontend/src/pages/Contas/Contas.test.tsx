@@ -581,4 +581,60 @@ describe('Página de Contas a Pagar (RF25, RF30, RF32)', () => {
     expect(screen.queryByText('Luz Novembro')).not.toBeInTheDocument();
     expect(resumo).toHaveTextContent(/Pagas no mês\s*R\$\s?300,00/);
   });
+
+  it('card Pagas este mês soma a conta paga adiantada no mês do pagamento, como o saldo do Início (#187)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 30, 15, 0));
+
+    vi.mocked(servicos.listarContas).mockResolvedValue([
+      {
+        id: 'adiantada',
+        descricao: 'Luz Dezembro',
+        valor: 100,
+        vencimento_em: '2026-12-10',
+        categoria_id: null,
+        status: 'paga',
+        pagamento_em: '2026-11-30T15:00:00',
+        criado_em: '2026-11-30T14:00:00',
+      },
+      {
+        id: 'no-mes',
+        descricao: 'Internet Novembro',
+        valor: 50,
+        vencimento_em: '2026-11-20',
+        categoria_id: null,
+        status: 'paga',
+        pagamento_em: '2026-11-18T10:00:00',
+        criado_em: '2026-11-01T10:00:00',
+      },
+      {
+        id: 'atrasada',
+        descricao: 'Água Outubro',
+        valor: 300,
+        vencimento_em: '2026-10-28',
+        categoria_id: null,
+        status: 'paga',
+        pagamento_em: '2026-11-03T10:00:00',
+        criado_em: '2026-10-01T10:00:00',
+      },
+    ]);
+
+    render(<Contas />);
+
+    expect(await screen.findByText('Luz Dezembro')).toBeInTheDocument();
+    const resumo = screen.getByRole('region', {
+      name: /Resumo geral das contas/i,
+    });
+    expect(resumo).toHaveTextContent(/Pagas este mês\s*R\$\s?150,00/);
+
+    fireEvent.click(screen.getByRole('button', { name: /por mês/i }));
+    expect(resumo).toHaveTextContent(/Pagas no mês\s*R\$\s?150,00/);
+
+    fireEvent.click(screen.getByRole('button', { name: /próximo mês/i }));
+    expect(resumo).toHaveTextContent(/Pagas no mês\s*R\$\s?0,00/);
+
+    fireEvent.click(screen.getByRole('button', { name: /mês anterior/i }));
+    fireEvent.click(screen.getByRole('button', { name: /mês anterior/i }));
+    expect(resumo).toHaveTextContent(/Pagas no mês\s*R\$\s?300,00/);
+  });
 });
