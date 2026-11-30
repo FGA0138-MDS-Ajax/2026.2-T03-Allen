@@ -8,6 +8,8 @@ from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+import pytest
+
 import app.modulos.assistente.router as router_module
 from app.modulos.assistente import mensagens
 from app.modulos.contas import servico as servico_contas
@@ -246,4 +248,139 @@ def test_numero_fora_da_lista_pergunta_de_novo(  # noqa: F811
     enviar("5")
 
     assert "Qual você pagou?" in enviadas[-1]
+    marcar_paga.assert_not_called()
+
+
+# #181: frases de pagamento sem valor dão baixa na conta avisada
+
+
+@pytest.mark.parametrize(
+    "frase",
+    [
+        "paguei a luz",
+        "ja paguei a conta de luz",
+        "Paguei a conta",
+        "paguei sim",
+        "sim, paguei",
+        "ja paguei hoje cedo",
+        "pago 👍",
+        "pode dar baixa",
+        "já está pago",
+        "Pago!",
+        "PAGO",
+    ],
+)
+def test_frase_de_pagamento_sem_valor_da_baixa_sem_abrir_gasto(
+    ambiente_assistente,  # noqa: F811
+    monkeypatch,
+    frase,
+):
+    sessao_assistente, telefone, _, _, _ = ambiente_assistente
+    luz = ContaTeste(uuid.uuid4(), "Luz", valor=Decimal("187.35"))
+    _, enviadas, registrar, enviar, marcar_paga = _preparar(
+        ambiente_assistente, monkeypatch, luz
+    )
+
+    enviar(frase)
+
+    assert luz.pagamento_em is not None
+    assert enviadas[-1] == mensagens.conta_marcada_paga("Luz")
+    marcar_paga.assert_called_once()
+    registrar.assert_not_called()
+    assert sessao_assistente.obter_pendencia(telefone)[0] is None
+
+
+def test_frase_com_o_nome_da_baixa_so_na_conta_citada(
+    ambiente_assistente,  # noqa: F811
+    monkeypatch,
+):
+    luz = ContaTeste(uuid.uuid4(), "Conta de luz")
+    internet = ContaTeste(uuid.uuid4(), "Internet")
+    _, enviadas, _, enviar, _ = _preparar(
+        ambiente_assistente, monkeypatch, luz, internet
+    )
+
+    enviar("paguei a luz")
+
+    assert luz.pagamento_em is not None
+    assert internet.pagamento_em is None
+    assert enviadas[-1] == mensagens.conta_marcada_paga("Conta de luz")
+
+
+def test_frase_sem_nome_com_varias_contas_pergunta_qual(
+    ambiente_assistente,  # noqa: F811
+    monkeypatch,
+):
+    luz = ContaTeste(uuid.uuid4(), "Luz")
+    internet = ContaTeste(uuid.uuid4(), "Internet")
+    _, enviadas, _, enviar, marcar_paga = _preparar(
+        ambiente_assistente, monkeypatch, luz, internet
+    )
+
+    enviar("Paguei a conta")
+
+    assert "Qual você pagou?" in enviadas[-1]
+    marcar_paga.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "frase",
+    [
+        "paguei o mercado",  # fala de outra coisa: é um gasto
+        "ainda não paguei a luz",  # negação
+        "nem paguei",
+        "paguei 187,35 de luz",  # com valor: é um gasto
+        "vou pagar a luz amanhã",  # não diz que pagou
+    ],
+)
+def test_frase_que_nao_e_baixa_nao_mexe_na_conta(
+    ambiente_assistente,  # noqa: F811
+    monkeypatch,
+    frase,
+):
+    luz = ContaTeste(uuid.uuid4(), "Luz")
+    _, enviadas, _, enviar, marcar_paga = _preparar(
+        ambiente_assistente, monkeypatch, luz
+    )
+
+    enviar(frase)
+
+    assert luz.pagamento_em is None
+    marcar_paga.assert_not_called()
+    assert enviadas[-1] != mensagens.conta_marcada_paga("Luz")
+
+
+def test_frase_de_pagamento_sem_conta_avisada_segue_o_fluxo_normal(
+    ambiente_assistente,  # noqa: F811
+    monkeypatch,
+):
+    luz = ContaTeste(uuid.uuid4(), "Luz", avisada=False)
+    _, enviadas, _, enviar, marcar_paga = _preparar(
+        ambiente_assistente, monkeypatch, luz
+    )
+
+    enviar("paguei a luz")
+
+    assert luz.pagamento_em is None
+    marcar_paga.assert_not_called()
+    # Não diz "nenhuma conta para pagar": a frase vai para o registro de gasto
+    assert enviadas[-1] != mensagens.nenhuma_conta_para_pagar()
+
+
+def test_pergunta_em_aberto_nao_vira_baixa(
+    ambiente_assistente,  # noqa: F811
+    monkeypatch,
+):
+    """Com o assistente esperando um dado (aqui, o valor), a frase responde à pergunta."""
+    sessao_assistente, telefone, _, _, _ = ambiente_assistente
+    luz = ContaTeste(uuid.uuid4(), "Luz")
+    _, enviadas, _, enviar, marcar_paga = _preparar(
+        ambiente_assistente, monkeypatch, luz
+    )
+
+    enviar("gastei no mercado")
+    assert sessao_assistente.obter_pendencia(telefone)[0].faltando is not None
+    enviar("já paguei a luz")
+
+    assert luz.pagamento_em is None
     marcar_paga.assert_not_called()

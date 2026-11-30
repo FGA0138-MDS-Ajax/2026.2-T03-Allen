@@ -324,6 +324,11 @@ def extrair_valor(texto: str) -> tuple[int | None, bool]:
     return candidatos[0][0], False
 
 
+# Palavras comuns em mensagens de pagamento que não dizem a categoria. Na comparação
+# aproximada, "conta" fica 76,9% parecida com "consulta" (Saúde) e passava do limiar (#182)
+PALAVRAS_SEM_CATEGORIA = {"conta", "contas"}
+
+
 def identificar_categoria(texto_normalizado: str, tipo: TipoTransacao) -> str:
     todas_palavras = texto_normalizado.split()
     melhor_score = 0.0
@@ -338,7 +343,7 @@ def identificar_categoria(texto_normalizado: str, tipo: TipoTransacao) -> str:
         if tipo == TipoTransacao.RECEITA and not de_receita:
             continue
         for palavra in todas_palavras:
-            if len(palavra) < 3:
+            if len(palavra) < 3 or palavra in PALAVRAS_SEM_CATEGORIA:
                 continue
 
             resultado = process.extractOne(
