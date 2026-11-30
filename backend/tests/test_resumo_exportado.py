@@ -11,7 +11,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.modulos.contas.modelos import Conta
-from app.modulos.identidade.modelos import Usuario
+from app.modulos.identidade.mensagens import Message as MensagemIdentidade
+from app.modulos.identidade.modelos import Acompanhante, Usuario
 from app.modulos.identidade.seguranca import criar_token
 from app.modulos.resumo import exportacao
 from app.modulos.resumo.mensagens import Message
@@ -259,3 +260,77 @@ def test_sem_entrar_na_conta_retorna_401(cliente: TestClient) -> None:
 def test_numeros_do_jeito_brasileiro(valor: str, leitura: str, planilha: str) -> None:
     assert exportacao.moeda(Decimal(valor)) == leitura
     assert exportacao.numero_planilha(Decimal(valor)) == planilha
+
+
+# Acompanhante (RF06): o resumo é sempre o do titular (#202)
+
+
+def _acompanhante(
+    sessao: Session, titular: Usuario, status: str | None
+) -> dict[str, str]:
+    """Ana, com um registro próprio, entrando no perfil do titular. `status` None:
+    sem vínculo nenhum com o titular."""
+    ana = Usuario(
+        id=uuid.uuid4(),
+        nome="Ana",
+        hash_telefone=uuid.uuid4().hex,
+        email=f"ana{uuid.uuid4().hex[:8]}@vero.com",
+        hash_pin="x",
+        tentativas=0,
+    )
+    sessao.add(ana)
+    sessao.flush()
+    _registro(sessao, ana, date(2026, 10, 6), "777.00", "entrada", "Salário da Ana")
+    if status is not None:
+        sessao.add(
+            Acompanhante(
+                id_usuario_titular=titular.id,
+                id_usuario_acompanhante=ana.id,
+                ic_pode_editar=False,
+                status=status,
+            )
+        )
+        sessao.flush()
+    token = criar_token(ana.id, "pin", timedelta(hours=1), id_titular=titular.id)
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_acompanhante_autorizado_exporta_o_resumo_do_titular(
+    sessao: Session, outubro: Usuario, cliente: TestClient
+) -> None:
+    como_ana = _acompanhante(sessao, outubro, "autorizado")
+
+    resposta = cliente.get(
+        URL, params={"mes": "2026-10", "formato": "csv"}, headers=como_ana
+    )
+
+    assert resposta.status_code == 200
+    linhas = _linhas_csv(resposta.content)
+    assert dict(linhas[4:8])["Dinheiro que entrou"] == "3300,00"
+    assert ["05/10/2026", "Entrou", "Salário", "Sem categoria", "3300,00"] in linhas
+    assert not any("Salário da Ana" in c for linha in linhas for c in linha)
+
+
+def test_acompanhante_autorizado_tambem_baixa_o_pdf_do_titular(
+    sessao: Session, outubro: Usuario, cliente: TestClient
+) -> None:
+    como_ana = _acompanhante(sessao, outubro, "autorizado")
+
+    resposta = cliente.get(URL, params={"mes": "2026-10"}, headers=como_ana)
+
+    assert resposta.status_code == 200
+    assert resposta.headers["content-type"] == "application/pdf"
+
+
+@pytest.mark.parametrize("status", ["revogado", "pendente", None])
+def test_acompanhante_sem_autorizacao_nao_exporta(
+    sessao: Session, outubro: Usuario, cliente: TestClient, status: str | None
+) -> None:
+    como_ana = _acompanhante(sessao, outubro, status)
+
+    resposta = cliente.get(
+        URL, params={"mes": "2026-10", "formato": "csv"}, headers=como_ana
+    )
+
+    assert resposta.status_code == 403
+    assert resposta.json()["detail"] == MensagemIdentidade.ACESSO_REVOGADO.message
