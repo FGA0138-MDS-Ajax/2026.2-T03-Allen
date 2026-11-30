@@ -6,3 +6,4 @@ export * from './categorias';
 export * from './biometria';
 export * from './acompanhante';
 export * from './investimentos';
+export * from './resumo';
