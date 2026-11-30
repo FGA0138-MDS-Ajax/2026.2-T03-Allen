@@ -2,15 +2,23 @@
  * Cliente HTTP base para comunicação com o backend FastAPI do Vero.
  */
 
+/** Campo que a API recusou, com o motivo em linguagem simples (erro 422). */
+export interface ErroCampo {
+  campo: string;
+  mensagem: string;
+}
+
 export class ErroApi extends Error {
   public status: number;
   public detalhe: string;
+  public erros: ErroCampo[];
 
-  constructor(status: number, detalhe: string) {
+  constructor(status: number, detalhe: string, erros: ErroCampo[] = []) {
     super(detalhe);
     this.name = 'ErroApi';
     this.status = status;
     this.detalhe = detalhe;
+    this.erros = erros;
   }
 }
 
@@ -79,8 +87,12 @@ export const requisicao = async <T>(
   if (!resposta.ok) {
     let mensagemErro =
       'Ocorreu um erro inesperado ao processar sua solicitação.';
+    let errosCampos: ErroCampo[] = [];
     try {
       const corpoErro = await resposta.json();
+      if (Array.isArray(corpoErro?.erros)) {
+        errosCampos = corpoErro.erros;
+      }
       if (typeof corpoErro?.detail === 'string') {
         mensagemErro = corpoErro.detail;
       } else if (
@@ -110,7 +122,7 @@ export const requisicao = async <T>(
       limparSessao();
     }
 
-    throw new ErroApi(resposta.status, mensagemErro);
+    throw new ErroApi(resposta.status, mensagemErro, errosCampos);
   }
 
   if (resposta.status === 204) {
