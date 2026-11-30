@@ -926,7 +926,14 @@ export const Contas: React.FC = () => {
                                       alternarPagamento(conta.id, true)
                                     }
                                     disabled={pendenteId === conta.id}
-                                    aria-label={`Marcar a conta ${nomeAcessivel(conta)} como paga`}
+                                    // O nome acessível começa pelo texto visível, para
+                                    // quem usa comando de voz (WCAG 2.5.3). Salvando, o
+                                    // próprio texto "Salvando..." vira o nome.
+                                    aria-label={
+                                      pendenteId === conta.id
+                                        ? undefined
+                                        : `Marcar como paga: ${nomeAcessivel(conta)}`
+                                    }
                                   >
                                     <IconCheck size={18} aria-hidden="true" />
                                     <span>
@@ -943,7 +950,11 @@ export const Contas: React.FC = () => {
                                       alternarPagamento(conta.id, false)
                                     }
                                     disabled={pendenteId === conta.id}
-                                    aria-label={`Desfazer pagamento da conta ${nomeAcessivel(conta)}`}
+                                    aria-label={
+                                      pendenteId === conta.id
+                                        ? undefined
+                                        : `Desfazer pagamento da conta ${nomeAcessivel(conta)}`
+                                    }
                                   >
                                     <IconArrowLeft
                                       size={16}
