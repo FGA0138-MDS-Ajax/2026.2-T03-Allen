@@ -70,6 +70,10 @@ nav:
       - Sprint 6:
           - Relatório: qualidade/sprint-6/relatorio.md
           - Validação dos critérios: qualidade/sprint-6/validacao-criterios.md
+      - Sprint 7:
+          - Relatório: qualidade/sprint-7/relatorio.md
+          - Validação dos critérios: qualidade/sprint-7/validacao-criterios.md
+          - Roteiro do 2º teste com usuário: qualidade/sprint-7/roteiro-2o-teste-usuario.md
   - Testes:
       - Registro de testes: testes/README.md
       - PR 83 · RF05 tour em áudio: testes/pr-83-rf05-tour-audio.md
