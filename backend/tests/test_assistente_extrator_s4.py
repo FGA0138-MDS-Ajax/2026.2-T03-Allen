@@ -76,3 +76,21 @@ def test_gasto_nao_cai_em_categoria_de_entrada():
     r = processar_texto_mensagem("paguei 30 na venda do seu ze")
     assert r.tipo == GASTO
     assert r.categoria not in {"Aposentadoria", "Salário", "Renda Extra"}
+
+
+# #182: "conta" não pode virar Saúde por parecer com "consulta"
+
+
+@pytest.mark.parametrize(
+    ("frase", "categoria"),
+    [
+        ("paguei a conta 50", "Outros"),
+        ("paguei as contas 80", "Outros"),
+        ("paguei a consulta 150", "Saúde"),
+        ("paguei a conta de luz 120", "Moradia"),
+    ],
+)
+def test_conta_nao_vira_saude(frase: str, categoria: str) -> None:
+    from app.modulos.assistente.extrator import processar_texto_mensagem
+
+    assert processar_texto_mensagem(frase).categoria == categoria
