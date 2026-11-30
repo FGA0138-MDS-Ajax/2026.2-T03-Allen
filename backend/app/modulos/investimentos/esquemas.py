@@ -136,6 +136,25 @@ class InvestimentoCadastroEntrada(BaseModel):
         return taxa
 
 
+class InvestimentoEdicaoEntrada(BaseModel):
+    """RF35 (#207): corrigir um investimento. Só os campos enviados mudam.
+
+    Os tipos aqui são soltos de propósito: o investimento com as mudanças passa pelo
+    InvestimentoCadastroEntrada, então valem as mesmas regras e mensagens do cadastro
+    (inclusive as que comparam campos, como vencimento depois da aplicação).
+    """
+
+    tipo: str | None = None
+    nome: str | None = None
+    instituicao: str | None = None
+    valor_aplicado: Decimal | None = None
+    aplicado_em: date | None = None
+    vence_em: date | None = None
+    indexador: str | None = None
+    taxa: Decimal | None = None
+    liquidez_diaria: bool | None = None
+
+
 class InvestimentoSaida(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

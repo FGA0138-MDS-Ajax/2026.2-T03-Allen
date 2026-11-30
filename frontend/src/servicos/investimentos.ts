@@ -68,20 +68,37 @@ export const MENSAGENS_INVESTIMENTO = {
 export const listarInvestimentos = (): Promise<InvestimentoSaida[]> =>
   requisicao<InvestimentoSaida[]>('/api/v1/investimentos');
 
+/** Investimento da tela no formato da API (cadastro e edição). */
+const corpoDoInvestimento = (novo: NovoInvestimento): string =>
+  JSON.stringify({
+    tipo: novo.tipo,
+    nome: novo.nome.trim(),
+    instituicao: novo.instituicao?.trim() || null,
+    valor_aplicado: centavosParaValor(novo.centavos),
+    aplicado_em: novo.aplicadoEm,
+    vence_em: novo.venceEm || null,
+    indexador: novo.indexador,
+    taxa: novo.taxa.toFixed(2),
+    liquidez_diaria: novo.liquidezDiaria,
+  });
+
 export const cadastrarInvestimento = (
   novo: NovoInvestimento
 ): Promise<InvestimentoSaida> =>
   requisicao<InvestimentoSaida>('/api/v1/investimentos', {
     method: 'POST',
-    body: JSON.stringify({
-      tipo: novo.tipo,
-      nome: novo.nome.trim(),
-      instituicao: novo.instituicao?.trim() || null,
-      valor_aplicado: centavosParaValor(novo.centavos),
-      aplicado_em: novo.aplicadoEm,
-      vence_em: novo.venceEm || null,
-      indexador: novo.indexador,
-      taxa: novo.taxa.toFixed(2),
-      liquidez_diaria: novo.liquidezDiaria,
-    }),
+    body: corpoDoInvestimento(novo),
+  });
+
+/**
+ * Corrige um investimento (#207). Manda todos os campos: banco e vencimento vazios
+ * são apagados, e a API confere tudo com as mesmas regras do cadastro.
+ */
+export const editarInvestimento = (
+  id: string,
+  dados: NovoInvestimento
+): Promise<InvestimentoSaida> =>
+  requisicao<InvestimentoSaida>(`/api/v1/investimentos/${id}`, {
+    method: 'PATCH',
+    body: corpoDoInvestimento(dados),
   });

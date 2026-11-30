@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { cadastrarInvestimento, listarInvestimentos } from './investimentos';
+import {
+  cadastrarInvestimento,
+  editarInvestimento,
+  listarInvestimentos,
+} from './investimentos';
 import { ErroApi, salvarToken } from './api';
 
 const resposta = (corpo: unknown, status = 200) =>
@@ -84,5 +88,37 @@ describe('serviço de investimentos (RF35)', () => {
     expect((erro as ErroApi).erros).toEqual([
       { campo: 'taxa', mensagem: 'Taxa fora do limite.' },
     ]);
+  });
+
+  it('corrige um investimento com PATCH, apagando vencimento vazio (#207)', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(resposta({ id: 'inv-1' }));
+
+    await editarInvestimento('inv-1', {
+      tipo: 'renda_fixa',
+      nome: 'Tesouro',
+      instituicao: '',
+      centavos: 120000,
+      aplicadoEm: '2026-05-02',
+      indexador: 'cdi',
+      taxa: 100,
+      liquidezDiaria: true,
+    });
+
+    const [url, opcoes] = fetchMock.mock.calls[0];
+    expect(String(url)).toMatch(/\/api\/v1\/investimentos\/inv-1$/);
+    expect(opcoes?.method).toBe('PATCH');
+    expect(JSON.parse(opcoes?.body as string)).toEqual({
+      tipo: 'renda_fixa',
+      nome: 'Tesouro',
+      instituicao: null,
+      valor_aplicado: '1200.00',
+      aplicado_em: '2026-05-02',
+      vence_em: null,
+      indexador: 'cdi',
+      taxa: '100.00',
+      liquidez_diaria: true,
+    });
   });
 });

@@ -1,10 +1,17 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   AlertaStatus,
   BarraNavegacao,
   Botao,
   BotaoAudio,
   CampoTexto,
+  IconEdit,
   IconInvestimento,
 } from '../../components';
 import {
@@ -15,6 +22,7 @@ import {
   MENSAGENS_INVESTIMENTO,
   TipoInvestimento,
   cadastrarInvestimento,
+  editarInvestimento,
   listarInvestimentos,
   valorParaCentavos,
 } from '../../servicos';
@@ -91,6 +99,22 @@ const textoRentabilidade = (indexador: Indexador, taxa: string): string =>
   indexador === 'cdi'
     ? `Rende ${formatarTaxa(taxa)}% do CDI`
     : `Rende ${formatarTaxa(taxa)}% ao ano`;
+
+/** Investimento da lista no formulário, para editar (#207). */
+const paraFormulario = (item: InvestimentoSaida): Formulario => ({
+  tipo: item.tipo,
+  nome: item.nome,
+  instituicao: item.instituicao ?? '',
+  valorTexto: (valorParaCentavos(item.valor_aplicado) / 100).toLocaleString(
+    'pt-BR',
+    { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+  ),
+  aplicadoEm: item.aplicado_em,
+  venceEm: item.vence_em ?? '',
+  indexador: item.indexador,
+  taxaTexto: formatarTaxa(item.taxa),
+  liquidezDiaria: item.liquidez_diaria,
+});
 
 /** "12,5" ou "12.5" → 12.5; vazio ou inválido → null. */
 const lerTaxa = (texto: string): number | null => {
@@ -195,6 +219,18 @@ export const Investimentos: React.FC = () => {
   const [erros, setErros] = useState<ErrosFormulario>({});
   const [salvando, setSalvando] = useState(false);
   const [sucesso, setSucesso] = useState<string | null>(null);
+  // Investimento que está sendo editado no formulário (#207)
+  const [editando, setEditando] = useState<InvestimentoSaida | null>(null);
+  const listaRef = useRef<HTMLElement>(null);
+  const formularioRef = useRef<HTMLElement>(null);
+  const tituloFormularioRef = useRef<HTMLHeadingElement>(null);
+
+  // Ao tocar em Editar, leva a pessoa ao formulário e anuncia o título
+  useEffect(() => {
+    if (!editando) return;
+    formularioRef.current?.scrollIntoView?.({ behavior: 'smooth' });
+    tituloFormularioRef.current?.focus({ preventScroll: true });
+  }, [editando]);
 
   const carregar = useCallback(async () => {
     try {
@@ -233,6 +269,19 @@ export const Investimentos: React.FC = () => {
     setSucesso(null);
   };
 
+  const comecarEdicao = (item: InvestimentoSaida) => {
+    setEditando(item);
+    setForm(paraFormulario(item));
+    setErros({});
+    setSucesso(null);
+  };
+
+  const cancelarEdicao = () => {
+    setEditando(null);
+    setForm(formularioVazio());
+    setErros({});
+  };
+
   const salvar = async (evento: React.FormEvent) => {
     evento.preventDefault();
     if (salvando) return;
@@ -244,7 +293,7 @@ export const Investimentos: React.FC = () => {
 
     setSalvando(true);
     try {
-      const novo = await cadastrarInvestimento({
+      const dados = {
         tipo: form.tipo,
         nome: form.nome,
         instituicao: form.instituicao,
@@ -254,11 +303,23 @@ export const Investimentos: React.FC = () => {
         indexador: form.indexador,
         taxa: lerTaxa(form.taxaTexto) ?? 0,
         liquidezDiaria: form.liquidezDiaria,
-      });
-      setSucesso(`Investimento "${novo.nome}" guardado no Vero.`);
+      };
+      const salvo = editando
+        ? await editarInvestimento(editando.id, dados)
+        : await cadastrarInvestimento(dados);
+      setSucesso(
+        editando
+          ? `Investimento "${salvo.nome}" alterado no Vero.`
+          : `Investimento "${salvo.nome}" guardado no Vero.`
+      );
       setForm(formularioVazio());
       setErros({});
+      // Lista e total atualizados na hora
       await carregar();
+      if (editando) {
+        setEditando(null);
+        listaRef.current?.scrollIntoView?.({ behavior: 'smooth' });
+      }
     } catch (e) {
       if (e instanceof ErroApi && e.erros.length > 0) {
         // Mostra cada motivo da API no campo certo
@@ -312,7 +373,11 @@ export const Investimentos: React.FC = () => {
         {sucesso && <AlertaStatus tipo="sucesso">{sucesso}</AlertaStatus>}
 
         {/* Lista dos investimentos */}
-        <section className={styles.card} aria-labelledby="titulo-lista">
+        <section
+          ref={listaRef}
+          className={styles.card}
+          aria-labelledby="titulo-lista"
+        >
           <h2 id="titulo-lista" className={styles.tituloCard}>
             Seus investimentos
           </h2>
@@ -339,7 +404,12 @@ export const Investimentos: React.FC = () => {
 
               <ul className={styles.lista}>
                 {investimentos.map((item) => (
-                  <li key={item.id} className={styles.item}>
+                  <li
+                    key={item.id}
+                    className={`${styles.item} ${
+                      editando?.id === item.id ? styles.itemEditando : ''
+                    }`}
+                  >
                     <div className={styles.itemTopo}>
                       <span className={styles.icone} aria-hidden="true">
                         <IconInvestimento size={22} />
@@ -369,6 +439,16 @@ export const Investimentos: React.FC = () => {
                         <li>Pode tirar o dinheiro a qualquer dia</li>
                       )}
                     </ul>
+                    {/* O nome acessível começa pelo texto visível (WCAG 2.5.3) */}
+                    <button
+                      type="button"
+                      className={styles.btnEditar}
+                      onClick={() => comecarEdicao(item)}
+                      aria-label={`Editar: ${item.nome}`}
+                    >
+                      <IconEdit size={20} aria-hidden="true" />
+                      <span>Editar</span>
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -377,12 +457,23 @@ export const Investimentos: React.FC = () => {
         </section>
 
         {/* Cadastro (RF35) */}
-        <section className={styles.card} aria-labelledby="titulo-anotar">
-          <h2 id="titulo-anotar" className={styles.tituloCard}>
-            Anotar um investimento
+        <section
+          ref={formularioRef}
+          className={styles.card}
+          aria-labelledby="titulo-anotar"
+        >
+          <h2
+            id="titulo-anotar"
+            ref={tituloFormularioRef}
+            tabIndex={-1}
+            className={styles.tituloCard}
+          >
+            {editando ? 'Editar investimento' : 'Anotar um investimento'}
           </h2>
           <p className={styles.descricaoCard}>
-            Os dados estão no comprovante ou no aplicativo do seu banco.
+            {editando
+              ? `Você está corrigindo "${editando.nome}". Mude o que precisar e toque em Salvar alteração.`
+              : 'Os dados estão no comprovante ou no aplicativo do seu banco.'}
           </p>
 
           <form className={styles.formulario} onSubmit={salvar} noValidate>
@@ -495,15 +586,28 @@ export const Investimentos: React.FC = () => {
               </span>
             </label>
 
-            <Botao
-              type="submit"
-              variant="primary"
-              fullWidth
-              carregando={salvando}
-              textoCarregando="Guardando…"
-            >
-              Guardar investimento
-            </Botao>
+            <div className={styles.acoesFormulario}>
+              <Botao
+                type="submit"
+                variant="primary"
+                fullWidth
+                carregando={salvando}
+                textoCarregando={editando ? 'Salvando…' : 'Guardando…'}
+              >
+                {editando ? 'Salvar alteração' : 'Guardar investimento'}
+              </Botao>
+              {editando && (
+                <Botao
+                  type="button"
+                  variant="secondary"
+                  fullWidth
+                  disabled={salvando}
+                  onClick={cancelarEdicao}
+                >
+                  Cancelar
+                </Botao>
+              )}
+            </div>
           </form>
         </section>
       </main>
