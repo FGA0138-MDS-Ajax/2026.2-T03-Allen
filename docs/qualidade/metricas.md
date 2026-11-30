@@ -17,7 +17,7 @@ Total no último CI aprovado em `dev`: **765 / 765 testes aprovados (100,0%)**.
 
 | Métrica | S1 | S2 | S3 | S4 | S5 | S6 | S7 | S8 | Meta |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **M1 · Conclusão (%)** | 100% | 100% | 100% | 100% | 100% | 100% | 100% | **100%** | >= 80% |
+| **M1 · Conclusão (%)** | 100% | 100% | 100% | 100% | **87,5%** | 100% | 100% | 100% | >= 80% |
 | **M2 · Velocidade** | 13 | 22 | 17 | 23 | 9 | 12 | 7 | **4** | +/-20% |
 | **M3 · Débito Técnico** | 25,0% | 31,8% | 20,0% | 12,5% | 45,5% | 61,1% | 69,4% | **0,0%** | <= 15% |
 | **M4 · Defeitos (`bug`)** | 10 | 13 | 12 | 15 | 2 | 4 | 1 | **1** | Queda |
@@ -39,8 +39,7 @@ Total no último CI aprovado em `dev`: **765 / 765 testes aprovados (100,0%)**.
 
 ## Pendências acompanhadas pós-v1.0.0
 
-- **Medição externa de áudio/latência (#114):** executar bateria de áudio com Whisper em servidor com modelo carregado e amostras de ruído/sotaques.
-- **Reflexo imediato de pagamento antecipado (#117):** ajuste pontual no cálculo de saldo para contas pagas antes do vencimento.
+- **Medição externa de áudio/latência (#114):** única issue aberta (125/126 fechadas, 99,2%); executar bateria de áudio com Whisper em servidor com modelo carregado e amostras de ruído/sotaques.
 - **Acompanhamento de rendimentos (RF36):** projeção de rendimento em investimentos priorizada para evolução pós-`v1.0.0`.
 
 ## Relatório de Métricas (Sprints 1 a 4 — PDF)

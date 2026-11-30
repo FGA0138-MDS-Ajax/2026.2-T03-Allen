@@ -56,7 +56,6 @@ markdown_extensions:
 
 nav:
   - Início: index.md
-  - Apresentação Final: apresentacao-final.md
   - Produto & Design:
       - Documento de Visão: visao.md
       - Arquitetura: arquitetura/index.md
