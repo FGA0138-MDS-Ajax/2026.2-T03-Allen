@@ -10,7 +10,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import and_, case, func, select
+from sqlalchemy import Date, and_, case, cast, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -306,11 +306,12 @@ def resumir_mes(sessao: Session, usuario_id: uuid.UUID, mes: str) -> SaldoMesSai
         )
     ).one()
 
+    dia_no_saldo = _dia_da_conta_no_saldo()
     contas = sessao.scalar(
         select(func.coalesce(func.sum(Conta.valor), Decimal("0.00"))).where(
             Conta.usuario_id == usuario_id,
-            Conta.vencimento_em >= inicio,
-            Conta.vencimento_em < proximo_mes,
+            dia_no_saldo >= inicio,
+            dia_no_saldo < proximo_mes,
         )
     )
 
@@ -321,6 +322,14 @@ def resumir_mes(sessao: Session, usuario_id: uuid.UUID, mes: str) -> SaldoMesSai
         contas=contas,
         saldo=totais.entradas - totais.gastos - contas,
     )
+
+
+def _dia_da_conta_no_saldo():
+    """#187: a conta paga antes do vencimento sai do saldo no dia do pagamento (horário
+    de Brasília). A pendente e a paga depois do vencimento continuam no mês em que
+    vencem."""
+    dia_do_pagamento = cast(func.timezone(FUSO_BRASILIA.key, Conta.pagamento_em), Date)
+    return func.least(Conta.vencimento_em, dia_do_pagamento)
 
 
 def gastos_do_periodo(
