@@ -1,5 +1,7 @@
 site_name: Vero
 site_description: Gestão financeira simples, acessível e sem linguagem contábil.
+site_author: Equipe Allen (UnB · MDS 2026/2)
+site_url: https://fga0138-mds-ajax.github.io/2026.2-T03-Allen/
 repo_url: https://github.com/FGA0138-MDS-Ajax/2026.2-T03-Allen
 repo_name: FGA0138-MDS-Ajax/2026.2-T03-Allen
 docs_dir: docs
@@ -8,30 +10,45 @@ use_directory_urls: true
 theme:
   name: material
   language: pt-BR
+  logo: assets/vero-logos/svg/vero-c2-mark.svg
+  favicon: assets/vero-logos/png/vero-c2-icon-32.png
+  font:
+    text: Atkinson Hyperlegible
+    code: JetBrains Mono
   palette:
     - media: '(prefers-color-scheme: light)'
       scheme: default
-      primary: deep purple
-      accent: purple
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-night
         name: Modo escuro
     - media: '(prefers-color-scheme: dark)'
       scheme: slate
-      primary: deep purple
-      accent: purple
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-sunny
         name: Modo claro
   features:
+    - navigation.tabs
     - navigation.sections
+    - navigation.expand
     - navigation.top
+    - navigation.footer
     - search.highlight
+    - search.suggest
     - content.code.copy
+    - toc.follow
+
+extra_css:
+  - stylesheets/extra.css
 
 markdown_extensions:
   - tables
   - admonition
+  - attr_list
+  - md_in_html
   - toc:
       permalink: true
   - pymdownx.superfences
@@ -39,10 +56,11 @@ markdown_extensions:
 
 nav:
   - Início: index.md
-  - Documento de Visão: visao.md
-  - Arquitetura: arquitetura/index.md
-  - Design (Brandbook): design/index.md
-  - Linguagem: linguagem.md
+  - Produto & Design:
+      - Documento de Visão: visao.md
+      - Arquitetura: arquitetura/index.md
+      - Design (Brandbook): design/index.md
+      - Guia de linguagem: linguagem.md
   - Desenvolvimento:
       - Rodar em localhost: desenvolvimento/rodar-local.md
   - Qualidade:
