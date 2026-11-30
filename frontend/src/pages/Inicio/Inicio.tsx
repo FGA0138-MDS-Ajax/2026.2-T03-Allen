@@ -19,6 +19,7 @@ import {
 } from '../../components';
 import { useNavegacao } from '../../router';
 import { useTempoReal } from '../../hooks/useTempoReal';
+import { parsearValorMonetario } from '../../utils/nfce';
 import { reaisPorExtenso } from '../../utils/valorPorExtenso';
 import { paraIso } from '../../utils/vencimento';
 import { listarContas, ContaSaida } from '../../servicos';
@@ -71,11 +72,13 @@ export const Inicio: React.FC = () => {
     void carregarContas();
   }, [carregarContas]);
 
-  // Atualiza saldo e contas após alteração pelo assistente (RF17)
-  useTempoReal(() => {
+  const aoReceberEventoTempoReal = useCallback(() => {
     void recarregar();
     void carregarContas();
-  });
+  }, [recarregar, carregarContas]);
+
+  // Atualiza saldo e contas após alteração pelo assistente (RF17 / #197)
+  useTempoReal(aoReceberEventoTempoReal);
 
   // Contas ordenadas pelas mais próximas de vencer
   const contasMaisProximas = useMemo(() => {
@@ -109,10 +112,19 @@ export const Inicio: React.FC = () => {
   const hojeIso = paraIso(new Date());
   const amanhaIso = paraIso(new Date(Date.now() + 24 * 60 * 60 * 1000));
 
-  // Pontos do gráfico de saldo dia a dia
+  // Pontos do gráfico de saldo dia a dia, incluindo contas a pagar do mês (#189)
   const pontos = useMemo(() => {
-    return saldoPorDia(estado.itens, hoje.dia);
-  }, [estado.itens, hoje.dia]);
+    const contasDoMes = contas
+      .filter((c) => c.vencimento_em.startsWith(hoje.mes))
+      .map((c) => ({
+        dia: Number(c.vencimento_em.slice(8, 10)),
+        centavos: Math.round(Number(c.valor) * 100),
+      }));
+    return saldoPorDia(estado.itens, hoje.dia, {
+      contasDoMes,
+      totalContasMesCentavos: totalContasDoMesCentavos,
+    });
+  }, [estado.itens, hoje.dia, hoje.mes, contas, totalContasDoMesCentavos]);
 
   // Últimos valores anotados pelo usuário (mais recentes primeiro)
   const ultimosGastos = useMemo(() => {
@@ -170,22 +182,11 @@ export const Inicio: React.FC = () => {
       return;
     }
 
-    let centavos = 0;
-    if (textoLimpo.includes(',')) {
-      const normalizado = textoLimpo
-        .replace(/\./g, '')
-        .replace(',', '.')
-        .replace(/[^\d.]/g, '');
-      const num = parseFloat(normalizado);
-      centavos = Math.round((Number.isFinite(num) ? num : 0) * 100);
-    } else {
-      const apenasDigitos = textoLimpo.replace(/\D/g, '');
-      const num = parseInt(apenasDigitos, 10);
-      centavos = (Number.isFinite(num) ? num : 0) * 100;
-    }
-
-    if (centavos <= 0) {
-      setAvisoMeta('Digite um valor numérico maior que zero para a meta.');
+    const centavos = parsearValorMonetario(textoLimpo);
+    if (!centavos) {
+      setAvisoMeta(
+        'Digite um valor numérico maior que zero para a meta, por exemplo 2000 ou 2000,50.'
+      );
       return;
     }
 
@@ -194,10 +195,14 @@ export const Inicio: React.FC = () => {
     setAvisoMeta(`Meta de saldo salva: ${formatarMoeda(centavos)}.`);
   };
 
-  // Por extenso: a voz lê "mil duzentos e cinquenta reais", não "R$ 1.250,00" (RF21)
+  const mensagemStatusSaldo = mesSemMovimento
+    ? 'Você ainda não anotou nenhuma entrada ou gasto neste mês.'
+    : mensagemDisponivel(fracao);
+
+  // Por extenso: a voz lê "mil duzentos e cinquenta reais", não "R$ 1.250,00" (RF21 / #195)
   const textoAudio = `Você ainda tem disponível no mês: ${reaisPorExtenso(
     saldoDisponivelCentavos
-  )}. ${mensagemDisponivel(fracao)}`;
+  )}. ${mensagemStatusSaldo}`;
 
   return (
     <div className={styles.pageContainer}>
@@ -253,11 +258,7 @@ export const Inicio: React.FC = () => {
                 />
               </div>
 
-              <p className={styles.textoStatusSaldo}>
-                {mesSemMovimento
-                  ? 'Você ainda não anotou nenhuma entrada ou gasto neste mês.'
-                  : mensagemDisponivel(fracao)}
-              </p>
+              <p className={styles.textoStatusSaldo}>{mensagemStatusSaldo}</p>
 
               {/* Detalhamento didático: De onde sai esse saldo */}
               <div className={styles.origemSaldoBox}>
@@ -439,7 +440,7 @@ export const Inicio: React.FC = () => {
                   <input
                     id="input-meta-valor"
                     type="text"
-                    inputMode="numeric"
+                    inputMode="decimal"
                     placeholder={
                       estado.meta > 0
                         ? `Atual: ${formatarMoeda(estado.meta)}`

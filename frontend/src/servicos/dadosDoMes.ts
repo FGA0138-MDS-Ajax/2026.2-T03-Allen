@@ -42,6 +42,16 @@ export interface PontoSaldo {
   saldo: number;
 }
 
+export interface ContaResumoDia {
+  dia: number;
+  centavos: number;
+}
+
+export interface OpcoesSaldoPorDia {
+  contasDoMes?: ContaResumoDia[];
+  totalContasMesCentavos?: number;
+}
+
 export interface Hoje {
   mes: string;
   dia: number;
@@ -150,13 +160,44 @@ function paraResumo(s: SaldoMes): ResumoMes {
 const MENSAGEM_FALHA =
   'Não foi possível carregar seus dados agora. Verifique a internet e tente de novo.';
 
-export function saldoPorDia(itens: Lancamento[], ateDia: number): PontoSaldo[] {
+export function saldoPorDia(
+  itens: Lancamento[],
+  ateDia: number,
+  opcoes?: OpcoesSaldoPorDia
+): PontoSaldo[] {
   const pontos: PontoSaldo[] = [];
-  let saldo = 0;
+  const considerarContas = opcoes !== undefined;
+  const contasDoMes = opcoes?.contasDoMes ?? [];
+  const somaContasLista = contasDoMes.reduce((acc, c) => acc + c.centavos, 0);
+  const totalContas = opcoes?.totalContasMesCentavos ?? somaContasLista;
+
+  // Contas que vencem após o dia atual (no mesmo mês) e eventual diferença do
+  // resumo entram reservadas desde o dia 1, mantendo o gráfico alinhado ao saldo (#189).
+  const contasAposHoje = contasDoMes
+    .filter((c) => c.dia > ateDia)
+    .reduce((acc, c) => acc + c.centavos, 0);
+  const diferencaResumo = totalContas - somaContasLista;
+  let saldo = considerarContas ? -(contasAposHoje + diferencaResumo) : 0;
+
   for (let dia = 1; dia <= ateDia; dia++) {
     for (const item of itens) {
       if (item.dia !== dia) continue;
+      // Gastos automáticos de contas fixas/parcelas já estão contabilizados em contas
+      if (
+        considerarContas &&
+        item.tipo === 'gasto' &&
+        item.origem === 'recorrente'
+      ) {
+        continue;
+      }
       saldo += item.tipo === 'entrada' ? item.centavos : -item.centavos;
+    }
+    if (considerarContas) {
+      for (const conta of contasDoMes) {
+        if (conta.dia === dia) {
+          saldo -= conta.centavos;
+        }
+      }
     }
     pontos.push({ dia, saldo });
   }
@@ -219,41 +260,48 @@ export function puloDosRotulos(
   );
 }
 
-export function useDadosDoMes() {
+export function useDadosDoMes(mesAlvo?: string) {
   const [hoje] = useState<Hoje>(() => calcularHoje());
-  const [itens, setItens] = useState<Lancamento[]>([]);
+  const mes = mesAlvo && /^\d{4}-\d{2}$/.test(mesAlvo) ? mesAlvo : hoje.mes;
+  const [todosItens, setTodosItens] = useState<Lancamento[]>([]);
   const [resumo, setResumo] = useState<ResumoMes>({
     entradas: 0,
     gastos: 0,
     contas: 0,
     saldo: 0,
   });
-  const [meta, setMeta] = useState<number>(() => lerMeta(calcularHoje().mes));
+  const [meta, setMeta] = useState<number>(() => lerMeta(mes));
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const categoriasRef = useRef<CategoriaApi[]>([]);
+  const requisicaoIdRef = useRef(0);
+
+  useEffect(() => {
+    setMeta(lerMeta(mes));
+  }, [mes]);
 
   const recarregar = useCallback(async () => {
+    const idAtual = ++requisicaoIdRef.current;
     try {
       const [categorias, transacoes, saldo] = await Promise.all([
         listarCategorias().catch(() => categoriasRef.current),
         listarTransacoes(),
-        obterSaldoMes(hoje.mes),
+        obterSaldoMes(mes),
       ]);
+      if (idAtual !== requisicaoIdRef.current) return;
       categoriasRef.current = categorias;
-      setItens(
-        transacoes
-          .filter((t) => t.data.startsWith(hoje.mes))
-          .map((t) => paraLancamento(t, categorias))
-      );
+      setTodosItens(transacoes.map((t) => paraLancamento(t, categorias)));
       setResumo(paraResumo(saldo));
       setErro(null);
     } catch {
+      if (idAtual !== requisicaoIdRef.current) return;
       setErro(MENSAGEM_FALHA);
     } finally {
-      setCarregando(false);
+      if (idAtual === requisicaoIdRef.current) {
+        setCarregando(false);
+      }
     }
-  }, [hoje.mes]);
+  }, [mes]);
 
   useEffect(() => {
     void recarregar();
@@ -318,16 +366,18 @@ export function useDadosDoMes() {
   const definirMeta = useCallback(
     (centavos: number) => {
       setMeta(centavos);
-      gravarMeta(hoje.mes, centavos);
+      gravarMeta(mes, centavos);
     },
-    [hoje.mes]
+    [mes]
   );
 
-  const estado: EstadoMes = { mes: hoje.mes, meta, itens };
+  const itens = todosItens.filter((t) => t.data.startsWith(mes));
+  const estado: EstadoMes = { mes, meta, itens };
 
   return {
     hoje,
     estado,
+    todosItens,
     resumo,
     carregando,
     erro,

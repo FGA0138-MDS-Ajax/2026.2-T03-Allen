@@ -479,4 +479,106 @@ describe('Página de Contas a Pagar (RF25, RF30, RF32)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ver todas as datas' }));
     expect(screen.getByText('Internet Fibra')).toBeInTheDocument();
   });
+
+  it('recarrega e exibe a próxima parcela ao marcar conta fixa como paga (#192)', async () => {
+    const contaFixaAtual: servicos.ContaSaida = {
+      id: 'fix-1',
+      descricao: 'Aluguel Fixo',
+      valor: 1500,
+      vencimento_em: '2026-11-10',
+      categoria_id: null,
+      status: 'a_vencer',
+      pagamento_em: null,
+      recorrente: true,
+      criado_em: '2026-11-01T10:00:00',
+    };
+    const contaFixaProxima: servicos.ContaSaida = {
+      ...contaFixaAtual,
+      id: 'fix-2',
+      vencimento_em: '2026-12-10',
+    };
+
+    vi.mocked(servicos.listarContas)
+      .mockResolvedValueOnce([contaFixaAtual])
+      .mockResolvedValueOnce([
+        {
+          ...contaFixaAtual,
+          status: 'paga',
+          pagamento_em: '2026-11-10T10:00:00',
+        },
+        contaFixaProxima,
+      ]);
+    vi.mocked(servicos.definirPagamentoConta).mockResolvedValueOnce({
+      ...contaFixaAtual,
+      status: 'paga',
+      pagamento_em: '2026-11-10T10:00:00',
+    });
+
+    render(<Contas />);
+
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: /Marcar como paga: Aluguel Fixo/i,
+      })
+    );
+
+    expect(
+      await screen.findByText(/10 de dezembro de 2026/i)
+    ).toBeInTheDocument();
+  });
+
+  it('card Pagas este mês não soma contas pagas de meses anteriores (#193) e filtro de período atualiza lista e resumo (#198)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 23, 10, 0));
+
+    vi.mocked(servicos.listarContas).mockResolvedValue([
+      {
+        id: 'p-ant',
+        descricao: 'Água Outubro',
+        valor: 300,
+        vencimento_em: '2026-10-10',
+        categoria_id: null,
+        status: 'paga',
+        pagamento_em: '2026-10-10T10:00:00',
+        criado_em: '2026-10-01T10:00:00',
+      },
+      {
+        id: 'p-nov',
+        descricao: 'Internet Novembro',
+        valor: 100,
+        vencimento_em: '2026-11-05',
+        categoria_id: null,
+        status: 'paga',
+        pagamento_em: '2026-11-05T10:00:00',
+        criado_em: '2026-11-01T10:00:00',
+      },
+      {
+        id: 'v-nov',
+        descricao: 'Luz Novembro',
+        valor: 200,
+        vencimento_em: '2026-11-28',
+        categoria_id: null,
+        status: 'a_vencer',
+        pagamento_em: null,
+        criado_em: '2026-11-01T10:00:00',
+      },
+    ]);
+
+    render(<Contas />);
+
+    expect(await screen.findByText('Água Outubro')).toBeInTheDocument();
+    const resumo = screen.getByRole('region', {
+      name: /Resumo geral das contas/i,
+    });
+    // Apenas os R$ 100,00 de novembro entram em "Pagas este mês" (não R$ 400,00)
+    expect(resumo).toHaveTextContent(/Pagas este mês\s*R\$\s?100,00/);
+
+    // Alterna para filtro "Por mês" e vai para o mês anterior (Outubro)
+    fireEvent.click(screen.getByRole('button', { name: /por mês/i }));
+    fireEvent.click(screen.getByRole('button', { name: /mês anterior/i }));
+
+    expect(screen.getByText('Água Outubro')).toBeInTheDocument();
+    expect(screen.queryByText('Luz Novembro')).not.toBeInTheDocument();
+    expect(resumo).toHaveTextContent(/Pagas no mês\s*R\$\s?300,00/);
+  });
 });
