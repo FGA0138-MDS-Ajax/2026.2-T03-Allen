@@ -13,3 +13,4 @@ export * from './LeitorQrCode/LeitorQrCode';
 export * from './TourAudio/TourAudio';
 export * from './TourAudio/contextoTour';
 export * from './CalendarioVencimentos/CalendarioVencimentos';
+export * from './ExportarResumo/ExportarResumo';

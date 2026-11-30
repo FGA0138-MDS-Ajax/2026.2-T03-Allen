@@ -3,6 +3,7 @@ import styles from './Extrato.module.css';
 import {
   BarraNavegacao,
   BotaoAudio,
+  ExportarResumo,
   AlertaStatus,
   IconMarket,
   IconPharmacy,
@@ -353,6 +354,9 @@ export const Extrato: React.FC = () => {
               </span>
             </div>
           </div>
+
+          {/* Baixar o resumo do mês em PDF ou CSV (RF38) */}
+          <ExportarResumo />
         </section>
 
         {/* Lista e Filtros */}

@@ -1,0 +1,59 @@
+.card {
+  margin-top: 24px;
+  background-color: var(--branco);
+  border: 2px solid #e2e8f0;
+  border-radius: 20px;
+  padding: 22px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.titulo {
+  font-family: var(--font-titulo);
+  font-size: 21px;
+  font-weight: 800;
+  color: var(--grafite-noturno);
+  margin: 0;
+}
+
+.descricao {
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ardosia);
+  margin: 0;
+}
+
+.rotulo {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--grafite-noturno);
+  margin-top: 4px;
+}
+
+.seletor {
+  width: 100%;
+  max-width: 360px;
+  min-height: 56px;
+  padding: 10px 16px;
+  font-family: var(--font-corpo);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--grafite-noturno);
+  background-color: var(--nevoa);
+  border: 3px solid var(--ardosia);
+  border-radius: 16px;
+  cursor: pointer;
+}
+
+.seletor:focus-visible {
+  outline: 3px solid var(--violeta-vero);
+  outline-offset: 2px;
+}
+
+.botoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 4px;
+}

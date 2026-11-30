@@ -64,7 +64,9 @@ const ITENS_MENU: ItemMenu[] = [
   },
   {
     rota: '/investimentos',
-    nome: 'Investimentos',
+    // O nome curto precisa caber dentro do nome completo, para quem usa comando de
+    // voz falar o que vê na tela (WCAG 2.5.3)
+    nome: 'Investir',
     curto: 'Investir',
     Icone: IconInvestimento,
     rotasAtivas: ['/investimentos'],
