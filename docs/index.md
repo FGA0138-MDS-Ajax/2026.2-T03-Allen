@@ -8,7 +8,8 @@
 </p>
 
 <div class="vero-acoes">
-  <a href="visao/" class="vero-btn-primario">Documento de Visão</a>
+  <a href="qualidade/metricas/" class="vero-btn-primario">Métricas e QA</a>
+  <a href="visao/" class="vero-btn-secundario">Documento de Visão</a>
   <a href="arquitetura/" class="vero-btn-secundario">Arquitetura</a>
   <a href="design/" class="vero-btn-secundario">Brandbook</a>
   <a href="https://github.com/FGA0138-MDS-Ajax/2026.2-T03-Allen" class="vero-btn-secundario" target="_blank" rel="noopener">Repositório oficial</a>
@@ -25,7 +26,8 @@
 | [Brandbook](design/index.md) | Identidade visual, paleta (`#7C3AED` / `#5B21B6`), tipografia (`Nunito` + `Atkinson Hyperlegible`) e acessibilidade WCAG 2.1 AA |
 | [Guia de linguagem](linguagem.md) | Tom de voz e vocabulário simples sem jargão contábil (RNF02) |
 | [Rodar em localhost](desenvolvimento/rodar-local.md) | Como subir banco, Valkey, API e app localmente |
-| [Plano de testes](qualidade/plano-de-testes.md) | Pirâmide de testes, acessibilidade, metas e rito de QA |
+| [Resumo de QA e Métricas](qualidade/metricas.md) | Tabela direta de QA das Sprints 1 a 7, cobertura, suíte atual e relatório de métricas (PDF) |
+| [Plano de testes](qualidade/plano-de-testes.md) | Tipos de testes, acessibilidade, metas e validação por sprint |
 | [Registro de testes](testes/README.md) | Evidências e roteiros dos testes executados |
 
 ## Qualidade por sprint

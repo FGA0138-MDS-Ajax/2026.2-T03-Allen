@@ -2,15 +2,15 @@
 
 Este documento define como a qualidade do Vero é verificada ao longo das sprints. As metas e restrições daqui alimentam as seções correspondentes do Documento de Arquitetura.
 
-## 1. Pirâmide de testes
+## 1. Tipos de testes
 
-A maior parte dos testes fica na base (rápidos e baratos); poucos testes ficam no topo (lentos, mas cobrem o fluxo completo).
+Testes unitários e de integração rodam em todo PR; testes ponta a ponta (E2E) cobrem os fluxos principais de ponta a ponta.
 
 | Nível | O que cobre | Ferramentas | Onde roda |
 |---|---|---|---|
 | **Unitário** | Regras de saldo (valor disponível no mês, lançamentos recorrentes), classificação de categorias, parser do assistente (interpretação de "gastei 30 no mercado"), validações de formulário | Backend: pytest. Frontend: Vitest + Testing Library | A cada PR, no CI |
 | **Integração** | API + banco (endpoints com PostgreSQL real no CI), webhook do WhatsApp (recebimento, verificação de assinatura, confirmação antes de salvar) | pytest + `TestClient` do FastAPI (httpx) + PostgreSQL do CI; serviços externos (WhatsApp, IA) simulados | A cada PR, no CI |
-| **E2E** | Fluxos críticos: cadastro com celular e PIN, registrar gasto, marcar conta como paga | Playwright | Antes de fechar a sprint (rito de QA) e, quando estável, no CI |
+| **E2E** | Fluxos críticos: cadastro com celular e PIN, registrar gasto, marcar conta como paga | Playwright | No CI e no fechamento de cada sprint |
 
 Regras gerais:
 
@@ -51,7 +51,7 @@ O RNF04 é medido registrando o tempo de cada processamento de áudio e imagem e
 - Segredos de teste vêm de variáveis de ambiente, nunca do código.
 - Um PR só pode ser mergeado com o CI verde (lint, formatação, testes, cobertura e build).
 
-## 5. Rito semanal de QA
+## 5. Validação semanal de QA
 
 Todo **domingo**, antes de fechar a sprint:
 
