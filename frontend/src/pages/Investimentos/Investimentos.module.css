@@ -183,6 +183,40 @@
   color: var(--ardosia);
 }
 
+/* Botão Editar do card (#207): alvo de toque de 48 px */
+.btnEditar {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--toque-minimo);
+  padding: 8px 18px;
+  border: 2px solid #cbd5e1;
+  border-radius: 12px;
+  background-color: var(--branco);
+  color: var(--grafite-noturno);
+  font-family: var(--font-corpo);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btnEditar:hover {
+  border-color: var(--violeta-vero);
+  color: var(--violeta-profundo);
+}
+
+.btnEditar:focus-visible {
+  outline: 3px solid var(--violeta-vero);
+  outline-offset: 2px;
+}
+
+/* Card que está sendo editado no formulário */
+.itemEditando {
+  border-color: var(--violeta-vero);
+  background-color: var(--nevoa);
+}
+
 /* Celular estreito: o valor desce para baixo do nome */
 @media (max-width: 400px) {
   .itemTopo {
@@ -283,6 +317,17 @@
   line-height: 1.4;
   color: var(--grafite-noturno);
   cursor: pointer;
+}
+
+.acoesFormulario {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tituloCard:focus-visible {
+  outline: 3px solid var(--violeta-vero);
+  outline-offset: 4px;
 }
 
 .caixaMarcar input {

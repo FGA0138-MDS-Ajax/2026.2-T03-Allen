@@ -7,6 +7,7 @@ vi.mock('../../servicos', async (original) => ({
   ...(await original<typeof import('../../servicos')>()),
   listarInvestimentos: vi.fn(),
   cadastrarInvestimento: vi.fn(),
+  editarInvestimento: vi.fn(),
 }));
 
 vi.mock('../../router', () => ({
@@ -215,5 +216,138 @@ describe('Página Investimentos (RF35)', () => {
     expect(
       await screen.findByText(/não foi possível conectar ao servidor/i)
     ).toBeInTheDocument();
+  });
+
+  describe('editar (#207)', () => {
+    const editar = async () => {
+      render(<Investimentos />);
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'Editar: CDB do Banco do Brasil',
+        })
+      );
+    };
+
+    it('abre o formulário com os dados do investimento', async () => {
+      await editar();
+
+      expect(
+        screen.getByRole('heading', { name: /editar investimento/i })
+      ).toHaveFocus();
+      expect(screen.getByLabelText(/nome do investimento/i)).toHaveValue(
+        'CDB do Banco do Brasil'
+      );
+      expect(screen.getByLabelText(/banco ou corretora/i)).toHaveValue(
+        'Banco do Brasil'
+      );
+      expect(screen.getByLabelText(/valor aplicado/i)).toHaveValue('1.500,00');
+      expect(screen.getByLabelText(/dia em que você aplicou/i)).toHaveValue(
+        '2026-10-10'
+      );
+      expect(screen.getByLabelText(/dia em que o dinheiro volta/i)).toHaveValue(
+        '2028-10-10'
+      );
+      expect(screen.getByLabelText(/porcentagem do cdi \(%\)/i)).toHaveValue(
+        '110'
+      );
+      expect(
+        screen.getByLabelText(/tirar o dinheiro a qualquer dia/i)
+      ).toBeChecked();
+    });
+
+    it('salva a alteração e atualiza a lista e o total', async () => {
+      vi.mocked(servicos.editarInvestimento).mockResolvedValue({
+        ...CDB,
+        valor_aplicado: '2000.00',
+      });
+      await editar();
+      // Depois de salvar, a API devolve o valor novo
+      vi.mocked(servicos.listarInvestimentos).mockResolvedValue([
+        { ...CDB, valor_aplicado: '2000.00' },
+        TESOURO,
+      ]);
+
+      preencher(/valor aplicado/i, '2.000,00');
+      preencher(/dia em que o dinheiro volta/i, '');
+      fireEvent.click(
+        screen.getByRole('button', { name: /salvar alteração/i })
+      );
+
+      expect(
+        await screen.findByText(/"CDB do Banco do Brasil" alterado no Vero/i)
+      ).toBeInTheDocument();
+      expect(servicos.editarInvestimento).toHaveBeenCalledWith('inv-1', {
+        tipo: 'cdb',
+        nome: 'CDB do Banco do Brasil',
+        instituicao: 'Banco do Brasil',
+        centavos: 200000,
+        aplicadoEm: '2026-10-10',
+        venceEm: undefined,
+        indexador: 'cdi',
+        taxa: 110,
+        liquidezDiaria: true,
+      });
+      expect(servicos.cadastrarInvestimento).not.toHaveBeenCalled();
+      expect(await screen.findByText(/R\$\s2\.500,50/)).toBeInTheDocument();
+      // O formulário volta a ser de cadastro
+      expect(
+        screen.getByRole('heading', { name: /anotar um investimento/i })
+      ).toBeInTheDocument();
+    });
+
+    it('cancelar volta ao cadastro sem salvar', async () => {
+      await editar();
+
+      fireEvent.click(screen.getByRole('button', { name: /^cancelar$/i }));
+
+      expect(
+        screen.getByRole('heading', { name: /anotar um investimento/i })
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText(/nome do investimento/i)).toHaveValue('');
+      expect(servicos.editarInvestimento).not.toHaveBeenCalled();
+    });
+
+    it('valida antes de enviar, com as mesmas mensagens do cadastro', async () => {
+      await editar();
+
+      preencher(/dia em que o dinheiro volta/i, '2026-10-01');
+      fireEvent.click(
+        screen.getByRole('button', { name: /salvar alteração/i })
+      );
+
+      expect(
+        await screen.findByText(
+          /precisa ser depois do dia em que você aplicou/i
+        )
+      ).toBeInTheDocument();
+      expect(servicos.editarInvestimento).not.toHaveBeenCalled();
+    });
+
+    it('mostra no campo o motivo que a API devolveu', async () => {
+      vi.mocked(servicos.editarInvestimento).mockRejectedValue(
+        new servicos.ErroApi(
+          422,
+          'Alguns dados não estão certos. Confira e tente de novo.',
+          [{ campo: 'nome', mensagem: 'Falta o nome do investimento.' }]
+        )
+      );
+      await editar();
+
+      fireEvent.click(
+        screen.getByRole('button', { name: /salvar alteração/i })
+      );
+
+      expect(
+        await screen.findByText('Falta o nome do investimento.')
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText(/nome do investimento/i)).toHaveAttribute(
+        'aria-invalid',
+        'true'
+      );
+      // Continua no modo de edição
+      expect(
+        screen.getByRole('heading', { name: /editar investimento/i })
+      ).toBeInTheDocument();
+    });
   });
 });
