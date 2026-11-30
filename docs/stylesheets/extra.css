@@ -176,11 +176,33 @@ summary:focus-visible {
   border-color: var(--vero-violeta-claro);
 }
 
-/* Tabelas mais limpas e legíveis */
+/* Tabelas mais limpas, responsivas e sem rolagem horizontal desnecessária */
+.md-typeset__scrollwrap {
+  margin-left: 0;
+  margin-right: 0;
+}
+
+.md-typeset__table {
+  display: block;
+  width: 100%;
+  padding: 0;
+}
+
 .md-typeset table:not([class]) {
+  display: table;
+  width: 100%;
+  table-layout: auto;
   border-radius: 12px;
   overflow: hidden;
   border: 1px solid var(--vero-lavanda);
+  font-size: 0.78rem;
+}
+
+.md-typeset table:not([class]) th,
+.md-typeset table:not([class]) td {
+  padding: 0.55rem 0.7rem;
+  min-width: 0;
+  word-break: break-word;
 }
 
 [data-md-color-scheme='slate'] .md-typeset table:not([class]) {
