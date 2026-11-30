@@ -72,6 +72,11 @@
   color: var(--sucesso-texto);
 }
 
+.areaGrade {
+  /* Folga para a borda do dia selecionado não ser cortada pela rolagem */
+  padding: 2px;
+}
+
 .diasSemana {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -158,4 +163,75 @@
 
 .marcadorPaga {
   color: var(--sucesso-texto);
+}
+
+/*
+ * Celular (#142): cada dia com pelo menos 48 px de largura, o alvo mínimo de toque.
+ * Sete colunas só cabem com o calendário de ponta a ponta: ele ocupa também a margem
+ * de 16 px da página e as colunas ficam coladas (as linhas mantêm o espaço).
+ */
+@media (max-width: 767px) {
+  .container {
+    margin-left: -16px;
+    margin-right: -16px;
+    padding: 16px 6px;
+    border-left: none;
+    border-right: none;
+    border-radius: 0;
+  }
+
+  .cabecalho,
+  .legenda {
+    margin-left: 10px;
+    margin-right: 10px;
+  }
+
+  .areaGrade {
+    overflow-x: auto;
+  }
+
+  .diasSemana,
+  .gradeDias {
+    grid-template-columns: repeat(7, minmax(var(--toque-minimo), 1fr));
+    column-gap: 0;
+  }
+
+  .btnDia {
+    border-radius: 10px;
+  }
+}
+
+/*
+ * Celular muito estreito (menos de 360 px): sete colunas de 48 px não cabem. A semana
+ * inteira continua visível (esconder o sábado atrás de uma rolagem seria pior) e a
+ * alternativa em lista segue disponível. O mês ganha uma linha própria.
+ */
+@media (max-width: 359px) {
+  .container {
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+
+  .areaGrade {
+    overflow-x: visible;
+  }
+
+  .diasSemana,
+  .gradeDias {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  .cabecalho {
+    flex-wrap: wrap;
+  }
+
+  .tituloMes {
+    order: -1;
+    flex-basis: 100%;
+  }
+
+  .btnMes {
+    flex: 1 1 0;
+    justify-content: center;
+  }
 }

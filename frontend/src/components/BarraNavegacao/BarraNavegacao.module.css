@@ -46,6 +46,10 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  /* Cinco itens não cabem ao lado do logo: o menu ganha uma linha própria */
+  order: 3;
+  width: 100%;
+  flex-wrap: wrap;
 }
 
 .navItem {
@@ -152,13 +156,23 @@
   outline-offset: 2px;
 }
 
-/* Telas médias: o menu desce para uma linha própria, com itens iguais */
+/* Telas médias: itens iguais, com o nome curto para caberem os cinco */
 @media (max-width: 960px) {
   .linksNavegacao {
-    order: 3;
-    width: 100%;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
+  }
+
+  .navItem {
+    padding: 8px 4px;
+  }
+
+  .rotuloCompleto {
+    display: none;
+  }
+
+  .rotuloCurto {
+    display: block;
   }
 }
 
@@ -192,8 +206,8 @@
     right: 0;
     bottom: 0;
     z-index: 100;
-    gap: 4px;
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    gap: 2px;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
     background-color: var(--branco);
     border-top: 2px solid var(--lavanda);
     box-shadow: 0 -2px 12px rgba(26, 26, 46, 0.08);

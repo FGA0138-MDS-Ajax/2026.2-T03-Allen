@@ -185,3 +185,169 @@ def test_tipo_e_indexador_so_aceitam_os_valores_previstos(
 def test_sem_entrar_na_conta_retorna_401(cliente: TestClient) -> None:
     assert cliente.get("/api/v1/investimentos").status_code == 401
     assert cliente.post("/api/v1/investimentos", json=_cdb()).status_code == 401
+
+
+# Editar (RF35, #207)
+
+
+def _cadastrar(cliente: TestClient, **mudancas) -> dict:
+    resposta = cliente.post("/api/v1/investimentos", json=_cdb(**mudancas))
+    assert resposta.status_code == 201, resposta.text
+    return resposta.json()
+
+
+def _outra_pessoa(sessao: Session) -> str:
+    outro = Usuario(
+        id=uuid.uuid4(),
+        nome="José",
+        hash_telefone=uuid.uuid4().hex,
+        email=f"jose{uuid.uuid4().hex[:8]}@vero.com",
+        hash_pin="x",
+        tentativas=0,
+    )
+    sessao.add(outro)
+    sessao.flush()
+    return criar_token(outro.id, "pin", timedelta(hours=1))
+
+
+def test_corrige_o_investimento_e_mantem_o_resto(cliente_logado: TestClient) -> None:
+    criado = _cadastrar(cliente_logado)
+
+    resposta = cliente_logado.patch(
+        f"/api/v1/investimentos/{criado['id']}",
+        json={"valor_aplicado": "5500.50", "nome": "  CDB do BB  "},
+    )
+
+    assert resposta.status_code == 200, resposta.text
+    corpo = resposta.json()
+    assert corpo["valor_aplicado"] == "5500.50"
+    assert corpo["nome"] == "CDB do BB"
+    # O que não veio continua igual
+    assert corpo["instituicao"] == "Banco do Brasil"
+    assert corpo["vence_em"] == "2028-03-10"
+    assert corpo["taxa"] == "110.00"
+    assert corpo["id"] == criado["id"]
+    assert corpo["criado_em"] == criado["criado_em"]
+    # A lista já mostra o valor novo
+    lista = cliente_logado.get("/api/v1/investimentos").json()
+    assert [i["valor_aplicado"] for i in lista] == ["5500.50"]
+
+
+def test_pode_trocar_todos_os_campos(cliente_logado: TestClient) -> None:
+    criado = _cadastrar(cliente_logado)
+    novo = {
+        "tipo": "renda_fixa",
+        "nome": "Tesouro Prefixado",
+        "instituicao": "Tesouro Direto",
+        "valor_aplicado": "1200.00",
+        "aplicado_em": "2026-05-02",
+        "vence_em": "2029-01-01",
+        "indexador": "prefixado",
+        "taxa": "12.50",
+        "liquidez_diaria": True,
+    }
+
+    resposta = cliente_logado.patch(f"/api/v1/investimentos/{criado['id']}", json=novo)
+
+    assert resposta.status_code == 200, resposta.text
+    assert {k: resposta.json()[k] for k in novo} == novo
+
+
+def test_null_apaga_banco_e_vencimento_mas_nao_os_obrigatorios(
+    cliente_logado: TestClient,
+) -> None:
+    criado = _cadastrar(cliente_logado)
+
+    resposta = cliente_logado.patch(
+        f"/api/v1/investimentos/{criado['id']}",
+        json={"instituicao": None, "vence_em": None, "nome": None, "taxa": None},
+    )
+
+    assert resposta.status_code == 200, resposta.text
+    corpo = resposta.json()
+    assert corpo["instituicao"] is None
+    assert corpo["vence_em"] is None
+    assert corpo["nome"] == "CDB do Banco do Brasil"
+    assert corpo["taxa"] == "110.00"
+
+
+@pytest.mark.parametrize(
+    ("mudanca", "campo", "mensagem"),
+    [
+        ({"valor_aplicado": "0"}, "valor_aplicado", Message.VALOR_INVALIDO.message),
+        ({"nome": "   "}, "nome", Message.NOME_EM_BRANCO.message),
+        (
+            {"aplicado_em": (HOJE + timedelta(days=1)).isoformat()},
+            "aplicado_em",
+            Message.APLICACAO_NO_FUTURO.message,
+        ),
+        # Compara com a data de aplicação que já estava gravada (2026-03-10)
+        (
+            {"vence_em": "2026-01-01"},
+            "vence_em",
+            Message.VENCIMENTO_ANTES_DA_APLICACAO.message,
+        ),
+        # Muda só o indexador: a taxa gravada (110) passa do limite do prefixado
+        (
+            {"indexador": "prefixado"},
+            "taxa",
+            Message.TAXA_PREFIXADA_FORA_DO_LIMITE.message.format(maximo=100),
+        ),
+    ],
+)
+def test_editar_usa_as_mesmas_regras_do_cadastro(
+    cliente_logado: TestClient, mudanca: dict, campo: str, mensagem: str
+) -> None:
+    criado = _cadastrar(cliente_logado)
+
+    resposta = cliente_logado.patch(
+        f"/api/v1/investimentos/{criado['id']}", json=mudanca
+    )
+
+    assert _erros(resposta) == [{"campo": campo, "mensagem": mensagem}]
+    # Nada mudou
+    lista = cliente_logado.get("/api/v1/investimentos").json()
+    assert lista[0]["valor_aplicado"] == "5000.00"
+    assert lista[0]["indexador"] == "cdi"
+
+
+def test_tipo_invalido_aponta_o_campo(cliente_logado: TestClient) -> None:
+    criado = _cadastrar(cliente_logado)
+
+    resposta = cliente_logado.patch(
+        f"/api/v1/investimentos/{criado['id']}", json={"tipo": "acoes"}
+    )
+
+    assert [e["campo"] for e in _erros(resposta)] == ["tipo"]
+
+
+def test_nao_altera_investimento_de_outra_pessoa(
+    sessao: Session, cliente: TestClient, cliente_logado: TestClient
+) -> None:
+    criado = _cadastrar(cliente_logado)
+    token = _outra_pessoa(sessao)
+
+    resposta = cliente.patch(
+        f"/api/v1/investimentos/{criado['id']}",
+        json={"valor_aplicado": "1.00"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert resposta.status_code == 404
+    assert resposta.json()["detail"] == Message.INVESTIMENTO_NAO_ENCONTRADO.message
+    lista = cliente_logado.get("/api/v1/investimentos").json()
+    assert lista[0]["valor_aplicado"] == "5000.00"
+
+
+def test_investimento_que_nao_existe_retorna_404(cliente_logado: TestClient) -> None:
+    resposta = cliente_logado.patch(
+        f"/api/v1/investimentos/{uuid.uuid4()}", json={"nome": "Outro"}
+    )
+
+    assert resposta.status_code == 404
+
+
+def test_editar_sem_entrar_na_conta_retorna_401(cliente: TestClient) -> None:
+    resposta = cliente.patch(f"/api/v1/investimentos/{uuid.uuid4()}", json={})
+
+    assert resposta.status_code == 401

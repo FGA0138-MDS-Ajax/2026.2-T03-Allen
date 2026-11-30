@@ -23,6 +23,9 @@ class Message(Enum):
         "A porcentagem do CDI precisa ser mais que 0% e até {maximo}%. "
         "Confira e tente de novo."
     )
+    INVESTIMENTO_NAO_ENCONTRADO = (
+        "Não encontramos esse investimento. Volte para a lista e tente de novo."
+    )
 
     def __init__(self, message: str) -> None:
         self.message = message
