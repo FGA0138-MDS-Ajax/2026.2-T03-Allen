@@ -14,7 +14,7 @@ Visão direta dos testes, critérios de aceite e métricas acumuladas das **Spri
 ## Resumo de QA por sprint (S1 a S7)
 
 | Sprint | Escopo | Critérios (ok / parc. / falha / pend.) | Testes (Back / Front / E2E) | Situação atual |
-|:---:|---|---|---|
+|:---:|---|---|---|---|
 | [**S1**](sprint-1/relatorio.md) | Cadastro, PIN, teclado, categorias, saldo e WCAG | 16 / 10 / 3 / 4 (33) | 20 / 35 / 30 | 9 bugs corrigidos na S2-S4 |
 | [**S2**](sprint-2/relatorio.md) | WhatsApp texto, contas, pagamento, `/ws` e gráfico | 9 / 10 / 8 / 1 (28) | 20 / 41 / - | 13 bugs corrigidos na S3-S4 |
 | [**S3**](sprint-3/relatorio.md) | Tour áudio (RF05), QR NFC-e/NFS-e (RF07), voz (RF21) | 4 / 6 / 4 / 2 (16) | 122 / 86 / - | 11 bugs corrigidos; falta teste em aparelho real |
