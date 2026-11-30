@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import styles from './BarraNavegacao.module.css';
 import { useNavegacao } from '../../router';
 import { limparSessao } from '../../servicos';
@@ -79,7 +79,18 @@ export const BarraNavegacao: React.FC<BarraNavegacaoProps> = ({
   const { navegar, rota } = useNavegacao();
   const { abrirTour } = useTourAudio();
   const rotaAtual = rotaAtiva || rota;
-  const titularAtivo = obterTitularAtivo();
+  const [titularAtivo, setTitularAtivo] = useState(() => obterTitularAtivo());
+
+  useEffect(() => {
+    setTitularAtivo(obterTitularAtivo());
+    const sincronizar = () => setTitularAtivo(obterTitularAtivo());
+    window.addEventListener('vero:acompanhante-alterado', sincronizar);
+    window.addEventListener('storage', sincronizar);
+    return () => {
+      window.removeEventListener('vero:acompanhante-alterado', sincronizar);
+      window.removeEventListener('storage', sincronizar);
+    };
+  }, [rotaAtual]);
 
   const sair = () => {
     limparSessao();
@@ -88,6 +99,7 @@ export const BarraNavegacao: React.FC<BarraNavegacaoProps> = ({
 
   const aoVoltarMinhaConta = () => {
     voltarParaMinhaConta();
+    setTitularAtivo(null);
     navegar('/acompanhante');
   };
 

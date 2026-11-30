@@ -719,6 +719,9 @@ export const Contas: React.FC = () => {
                     setValorDigitado('');
                     setDescricao('');
                     setRecorrente(false);
+                    setParcelada(false);
+                    setNumeroParcelas(2);
+                    setErro(null);
                   }}
                   disabled={salvando}
                   fullWidth
@@ -1090,6 +1093,9 @@ export const Contas: React.FC = () => {
           role="dialog"
           aria-modal="true"
           aria-labelledby="titulo-modal-excluir-conta"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setContaParaExcluir(null);
+          }}
           style={{
             position: 'fixed',
             inset: 0,
@@ -1098,6 +1104,7 @@ export const Contas: React.FC = () => {
             alignItems: 'center',
             justifyContent: 'center',
             padding: 16,
+            overflowY: 'auto',
             zIndex: 1000,
           }}
         >
@@ -1108,6 +1115,9 @@ export const Contas: React.FC = () => {
               padding: 24,
               maxWidth: 420,
               width: '100%',
+              margin: 'auto',
+              maxHeight: 'calc(100vh - 32px)',
+              overflowY: 'auto',
               boxShadow: '0 12px 36px rgba(0,0,0,0.2)',
             }}
           >
@@ -1144,7 +1154,7 @@ export const Contas: React.FC = () => {
                 style={{
                   minHeight: 50,
                   borderRadius: 14,
-                  backgroundColor: '#EF4444',
+                  backgroundColor: '#B91C1C',
                   color: '#FFFFFF',
                   fontWeight: 700,
                   fontSize: 16,

@@ -26,7 +26,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 44px;
+  min-height: var(--toque-minimo);
   padding: 8px 14px;
   border-radius: 12px;
   border: 2px solid #cbd5e1;
@@ -206,6 +206,22 @@
  * inteira continua visível (esconder o sábado atrás de uma rolagem seria pior) e a
  * alternativa em lista segue disponível. O mês ganha uma linha própria.
  */
+@media (max-width: 420px) {
+  .cabecalho {
+    flex-wrap: wrap;
+  }
+
+  .tituloMes {
+    order: -1;
+    flex-basis: 100%;
+  }
+
+  .btnMes {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+}
+
 @media (max-width: 359px) {
   .container {
     padding-left: 2px;

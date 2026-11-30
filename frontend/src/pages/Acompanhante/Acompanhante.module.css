@@ -236,6 +236,7 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
+  overflow-y: auto;
   z-index: 1000;
 }
 
@@ -245,6 +246,9 @@
   padding: 24px;
   max-width: 440px;
   width: 100%;
+  margin: auto;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 14px;

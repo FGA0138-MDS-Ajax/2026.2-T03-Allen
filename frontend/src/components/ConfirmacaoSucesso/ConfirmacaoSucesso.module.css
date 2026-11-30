@@ -13,6 +13,9 @@
 .modal {
   width: 100%;
   max-width: 520px;
+  margin: auto;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
   background-color: var(--violeta-vero);
   color: var(--branco);
   border-radius: 28px;
@@ -113,11 +116,12 @@
   padding: 8px 16px;
   border-radius: 14px;
   background-color: transparent;
-  color: #ddd6fe;
-  font-size: 15px;
+  color: var(--branco);
+  font-size: 16px;
   font-weight: 700;
   cursor: pointer;
   border: none;
+  text-decoration: underline;
 }
 
 .btnSecundario:hover {

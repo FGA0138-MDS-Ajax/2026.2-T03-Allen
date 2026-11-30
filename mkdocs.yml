@@ -92,6 +92,13 @@ nav:
           - Relatório: qualidade/sprint-7/relatorio.md
           - Validação dos critérios: qualidade/sprint-7/validacao-criterios.md
           - Roteiro do 2º teste com usuário: qualidade/sprint-7/roteiro-2o-teste-usuario.md
+      - Sprint 8:
+          - Relatório: qualidade/sprint-8/relatorio.md
+          - Rastreabilidade: qualidade/sprint-8/rastreabilidade.md
+          - Performance (RNF04): qualidade/sprint-8/relatorio-rnf04.md
+          - Auditoria Segurança e LGPD (RNF05): qualidade/sprint-8/auditoria-seguranca-lgpd.md
+          - Release v1.0.0: qualidade/sprint-8/release-v1.0.0.md
+          - Roteiro da apresentação: qualidade/sprint-8/roteiro-apresentacao.md
   - Testes:
       - Registro de testes: testes/README.md
       - PR 83 · RF05 tour em áudio: testes/pr-83-rf05-tour-audio.md

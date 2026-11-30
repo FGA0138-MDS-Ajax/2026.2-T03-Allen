@@ -21,6 +21,8 @@ vi.mock('../../servicos', () => ({
   jaPerguntouBiometria: vi.fn(),
   marcarBiometriaPerguntada: vi.fn(),
   mensagemErroBiometria: vi.fn(),
+  pedirCodigoRecuperacaoPin: vi.fn(),
+  redefinirPinComCodigo: vi.fn(),
   telefoneDaBiometria: vi.fn(),
   estaAutenticado: vi.fn(),
   limparSessao: vi.fn(),
@@ -49,6 +51,9 @@ describe('Página Entrar (Login no Vero com Teclado Físico)', () => {
     });
 
     render(<Entrar />);
+
+    const campoCelular = screen.getByLabelText(/Número de celular/i);
+    fireEvent.change(campoCelular, { target: { value: '61999998888' } });
 
     // Simula a digitação de 1, 2, 3, 4 no teclado físico
     fireEvent.keyDown(window, { key: '1' });
@@ -82,6 +87,55 @@ describe('Página Entrar (Login no Vero com Teclado Físico)', () => {
     fireEvent.keyDown(window, { key: 'Backspace' });
     expect(screen.getByLabelText(/PIN: 1 de 4 dígitos/i)).toBeInTheDocument();
   });
+
+  it('permite solicitar código e redefinir o PIN pelo fluxo Esqueci meu PIN', async () => {
+    vi.mocked(servicos.pedirCodigoRecuperacaoPin).mockResolvedValue({
+      mensagem: 'Se encontrarmos sua conta, enviamos um código de 6 números.',
+      validade_minutos: 15,
+    });
+    vi.mocked(servicos.redefinirPinComCodigo).mockResolvedValue({
+      access_token: 'novo-token',
+      token_type: 'bearer',
+      expira_em: 7200,
+    });
+
+    render(<Entrar />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Esqueci meu PIN/i }));
+
+    fireEvent.change(screen.getByLabelText(/Número de celular cadastrado/i), {
+      target: { value: '61999998888' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Enviar código por e-mail/i })
+    );
+
+    await waitFor(() => {
+      expect(servicos.pedirCodigoRecuperacaoPin).toHaveBeenCalledWith(
+        '(61) 99999-8888'
+      );
+    });
+
+    fireEvent.change(
+      screen.getByLabelText(/Código de 6 números recebido no e-mail/i),
+      { target: { value: '654321' } }
+    );
+    fireEvent.change(screen.getByLabelText(/Novo PIN de 4 números/i), {
+      target: { value: '4321' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Salvar novo PIN e entrar/i })
+    );
+
+    await waitFor(() => {
+      expect(servicos.redefinirPinComCodigo).toHaveBeenCalledWith(
+        '(61) 99999-8888',
+        '654321',
+        '4321'
+      );
+      expect(mockNavegar).toHaveBeenCalledWith('/inicio');
+    });
+  });
 });
 
 describe('Entrar com digital ou rosto (RF02)', () => {
@@ -92,6 +146,9 @@ describe('Entrar com digital ou rosto (RF02)', () => {
   };
 
   const digitarPinEEntrar = () => {
+    fireEvent.change(screen.getByLabelText(/número de celular/i), {
+      target: { value: '61999998888' },
+    });
     for (const tecla of ['1', '2', '3', '4', 'Enter']) {
       fireEvent.keyDown(window, { key: tecla });
     }
@@ -125,6 +182,9 @@ describe('Entrar com digital ou rosto (RF02)', () => {
     });
 
     render(<Entrar />);
+    fireEvent.change(screen.getByLabelText(/número de celular/i), {
+      target: { value: '61999998888' },
+    });
     fireEvent.click(
       await screen.findByRole('button', { name: /entrar com digital/i })
     );
@@ -155,6 +215,9 @@ describe('Entrar com digital ou rosto (RF02)', () => {
     });
 
     render(<Entrar />);
+    fireEvent.change(screen.getByLabelText(/número de celular/i), {
+      target: { value: '61999998888' },
+    });
     fireEvent.click(
       await screen.findByRole('button', { name: /entrar com digital/i })
     );
@@ -173,6 +236,9 @@ describe('Entrar com digital ou rosto (RF02)', () => {
     );
 
     render(<Entrar />);
+    fireEvent.change(screen.getByLabelText(/número de celular/i), {
+      target: { value: '61999998888' },
+    });
     fireEvent.click(
       await screen.findByRole('button', { name: /entrar com digital/i })
     );

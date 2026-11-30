@@ -240,6 +240,19 @@ export const Cadastro = () => {
                 }}
               />
 
+              <p className={styles.avisoPrivacidade}>
+                Ao criar sua conta, você concorda com a{' '}
+                <a
+                  href="/privacidade"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={styles.linkPrivacidade}
+                >
+                  Política de Privacidade do Vero
+                </a>
+                .
+              </p>
+
               <div className={styles.botoesAcao}>
                 <Botao variant="primary" fullWidth onClick={avancarParaPin}>
                   Continuar

@@ -16,9 +16,12 @@ export const BotaoAudio: React.FC<BotaoAudioProps> = ({
 }) => {
   const [falando, setFalando] = useState(false);
 
-  // Pede a lista de vozes cedo: alguns navegadores só a carregam no primeiro pedido
+  // Pede a lista de vozes cedo e interrompe a fala ao sair da tela
   useEffect(() => {
     if ('speechSynthesis' in window) window.speechSynthesis.getVoices?.();
+    return () => {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    };
   }, []);
 
   const executarLeitura = () => {
@@ -45,13 +48,17 @@ export const BotaoAudio: React.FC<BotaoAudioProps> = ({
     window.speechSynthesis.speak(utterance);
   };
 
+  const rotuloAtual = falando
+    ? `Parar áudio: ${rotuloAcessivel}`
+    : rotuloAcessivel;
+
   return (
     <button
       type="button"
       onClick={executarLeitura}
       className={`${styles.botaoAudio} ${falando ? styles.falando : ''} ${className}`}
-      aria-label={rotuloAcessivel}
-      title={rotuloAcessivel}
+      aria-label={rotuloAtual}
+      title={rotuloAtual}
     >
       <span aria-hidden="true" style={{ display: 'inline-flex' }}>
         {falando ? <IconStop size={20} /> : <IconSpeaker size={20} />}

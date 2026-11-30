@@ -180,6 +180,9 @@ export const TourAudio: React.FC<TourAudioProps> = ({
       aria-modal="true"
       aria-labelledby="tour-titulo"
       aria-describedby="tour-legenda"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onFechar();
+      }}
     >
       <div className={styles.janela}>
         <div className={styles.topo}>

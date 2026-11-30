@@ -242,6 +242,7 @@ export const AnotarGasto: React.FC = () => {
               }`}
               onClick={() => {
                 setTipo('entrada');
+                setNfcePendente(null);
                 setErro(null);
               }}
               aria-pressed={tipo === 'entrada'}

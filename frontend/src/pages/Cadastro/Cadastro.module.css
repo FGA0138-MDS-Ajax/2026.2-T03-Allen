@@ -199,3 +199,19 @@
   gap: 12px;
   margin-top: 14px;
 }
+
+.avisoPrivacidade {
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ardosia);
+  margin: 8px 0 4px;
+}
+
+.linkPrivacidade {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--toque-minimo);
+  color: var(--violeta-profundo);
+  font-weight: 700;
+  text-decoration: underline;
+}

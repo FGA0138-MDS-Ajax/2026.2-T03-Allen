@@ -60,3 +60,15 @@
   max-width: 360px;
   margin-top: 10px;
 }
+
+.linkPrivacidade {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--toque-minimo);
+  padding: 0 12px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--violeta-profundo);
+  text-decoration: underline;
+}

@@ -13,6 +13,9 @@
 .janela {
   width: 100%;
   max-width: 560px;
+  margin: auto;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
   background-color: var(--branco);
   border-radius: 28px;
   border: 2px solid #e9e4f8;
@@ -86,8 +89,8 @@
 
 .controles {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .controle {
@@ -97,13 +100,14 @@
   justify-content: center;
   gap: 6px;
   min-height: var(--toque-teclado);
-  padding: 10px 8px;
+  min-width: 0;
+  padding: 10px 6px;
   border-radius: 16px;
   border: 2px solid var(--violeta-profundo);
   background-color: var(--lavanda);
   color: var(--violeta-profundo);
   font-family: var(--font-corpo);
-  font-size: 18px;
+  font-size: clamp(14px, 3.8vw, 18px);
   font-weight: 700;
   cursor: pointer;
   transition:
