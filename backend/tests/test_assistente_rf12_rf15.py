@@ -247,6 +247,12 @@ def ambiente_assistente(monkeypatch):
     monkeypatch.setattr(router_module, "enviar_mensagem", enviar)
     monkeypatch.setattr(router_module, "SessaoLocal", lambda: nullcontext(object()))
     monkeypatch.setattr(router_module.servico_transacoes, "registrar", registrar)
+    # O banco aqui é um objeto vazio: sem conta avisada pelo WhatsApp (RF31, #181)
+    monkeypatch.setattr(
+        router_module.servico_transacoes,
+        "contas_com_aviso_whatsapp",
+        lambda _sessao, _usuario_id: [],
+    )
 
     telefone = "5561999999999"
     remetente = f"{telefone}@s.whatsapp.net"

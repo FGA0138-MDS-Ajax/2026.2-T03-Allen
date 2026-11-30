@@ -275,6 +275,101 @@ def _eh_comando_pagar(texto: str) -> bool:
     }
 
 
+# RF31 (#181): além das respostas exatas, frases de pagamento sem valor ("paguei a
+# luz", "pode dar baixa", "já está pago") dão baixa na conta que recebeu o aviso
+PALAVRAS_DE_PAGAMENTO = {
+    "pago",
+    "paga",
+    "paguei",
+    "pagamos",
+    "pagou",
+    "quitei",
+    "quitado",
+    "quitada",
+    "baixa",
+}
+NEGACOES = {"nao", "nem"}
+# Palavras que não dizem qual conta foi paga
+PALAVRAS_NEUTRAS_NO_PAGAMENTO = {
+    "a",
+    "o",
+    "as",
+    "os",
+    "de",
+    "da",
+    "do",
+    "das",
+    "dos",
+    "e",
+    "eu",
+    "ja",
+    "sim",
+    "ok",
+    "hoje",
+    "ontem",
+    "agora",
+    "cedo",
+    "pouco",
+    "conta",
+    "contas",
+    "boleto",
+    "fatura",
+    "pode",
+    "dar",
+    "esta",
+    "ta",
+    "foi",
+    "isso",
+    "essa",
+    "esse",
+    "tudo",
+    "certo",
+    "obrigado",
+    "obrigada",
+    "la",
+    "mesmo",
+    "acabei",
+    "aqui",
+    "minha",
+    "meu",
+}
+
+
+def _palavras(texto: str) -> list[str]:
+    """Palavras da mensagem sem acento e sem emoji ("pago 👍" -> ["pago"])."""
+    return [
+        palavra
+        for palavra in normalizar_resposta(texto).split()
+        if any(c.isalpha() for c in palavra)
+    ]
+
+
+def _parece_pagamento(texto: str) -> bool:
+    """Frase que avisa um pagamento, sem negação e sem valor. Com valor ("paguei 50
+    na luz") é um gasto e segue o fluxo normal."""
+    palavras = set(_palavras(texto))
+    if palavras & NEGACOES or not palavras & PALAVRAS_DE_PAGAMENTO:
+        return False
+    valor, _ = extrair_valor(texto)
+    return valor is None
+
+
+def _contas_citadas(texto: str, contas: list[Conta]) -> list[Conta]:
+    """Contas que a frase cita pelo nome ("paguei a luz" -> a conta "Luz"). Frase sem
+    nome ("paguei a conta") vale para todas. Nome que não é de nenhuma conta avisada
+    ("paguei o mercado") não devolve nenhuma: não é sobre o aviso."""
+    citadas = {
+        palavra
+        for palavra in _palavras(texto)
+        if palavra not in PALAVRAS_DE_PAGAMENTO | PALAVRAS_NEUTRAS_NO_PAGAMENTO
+    }
+    if not citadas:
+        return contas
+    return [
+        conta for conta in contas if citadas & set(_palavras(conta.descricao or ""))
+    ]
+
+
 def _eh_lancamento(texto: str) -> bool:
     """Mensagem com valor que não é só o número de uma opção da lista."""
     if normalizar_resposta(texto).isdigit():
@@ -373,11 +468,21 @@ async def _tratar_pagamento_conta(
         await enviar_mensagem(remetente, mensagens.conta_marcada_paga(conta.descricao))
         return True
 
-    if not _eh_comando_pagar(texto):
-        return False
+    exato = _eh_comando_pagar(texto)
+    if not exato:
+        # Com uma pergunta do assistente em aberto ("foi um gasto, uma entrada ou uma
+        # conta a pagar?"), a frase responde a ela: só as respostas exatas dão baixa
+        pendencia, _ = sessao_assistente.obter_pendencia(telefone)
+        if (pendencia and pendencia.faltando) or not _parece_pagamento(texto):
+            return False
 
     with SessaoLocal() as sessao_db:
         contas = servico_transacoes.contas_com_aviso_whatsapp(sessao_db, usuario.id)
+        if not exato:
+            contas = _contas_citadas(texto, contas)
+            if not contas:
+                # Não fala de uma conta avisada: pode ser um gasto ("paguei o mercado")
+                return False
         if not contas:
             await enviar_mensagem(remetente, mensagens.nenhuma_conta_para_pagar())
             return True
