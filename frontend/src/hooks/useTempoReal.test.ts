@@ -77,4 +77,40 @@ describe('useTempoReal', () => {
     expect(aoReceber).toHaveBeenCalledWith(evento);
     unmount();
   });
+
+  it('mantém uma única conexão WebSocket estável ao re-renderizar com novo callback (#197)', () => {
+    vi.stubGlobal('WebSocket', WebSocketDeTeste);
+    const primeiroCallback = vi.fn();
+    const segundoCallback = vi.fn();
+
+    const { rerender, unmount } = renderHook(({ cb }) => useTempoReal(cb), {
+      initialProps: { cb: primeiroCallback },
+    });
+
+    expect(WebSocketDeTeste.instancias).toHaveLength(1);
+    const socket = WebSocketDeTeste.instancias[0];
+
+    rerender({ cb: segundoCallback });
+
+    expect(WebSocketDeTeste.instancias).toHaveLength(1);
+    expect(socket.close).not.toHaveBeenCalled();
+
+    const evento = {
+      tipo: 'conta_atualizada',
+      dados: {
+        id: 'conta-2',
+        status: 'paga',
+        pagamento_em: '2026-11-29T10:00:00+00:00',
+      },
+    };
+    act(() => {
+      socket.onmessage?.(
+        new MessageEvent('message', { data: JSON.stringify(evento) })
+      );
+    });
+
+    expect(primeiroCallback).not.toHaveBeenCalled();
+    expect(segundoCallback).toHaveBeenCalledWith(evento);
+    unmount();
+  });
 });

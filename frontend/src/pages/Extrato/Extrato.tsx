@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import styles from './Extrato.module.css';
 import {
   BarraNavegacao,
@@ -13,6 +13,10 @@ import {
   IconTrash,
   IconEdit,
   SeletorCategoria,
+  SeletorPeriodo,
+  FiltroPeriodo,
+  dataNoPeriodo,
+  formatarNomeMes,
 } from '../../components';
 import {
   listarContas,
@@ -20,10 +24,15 @@ import {
   ContaSaida,
   ErroApi,
 } from '../../servicos';
-import { Lancamento, useDadosDoMes } from '../../servicos/dadosDoMes';
+import {
+  calcularHoje,
+  Lancamento,
+  useDadosDoMes,
+} from '../../servicos/dadosDoMes';
 import { parsearValorMonetario } from '../../utils/nfce';
 import { useTempoReal } from '../../hooks/useTempoReal';
 import { reaisPorExtenso } from '../../utils/valorPorExtenso';
+import { paraIso } from '../../utils/vencimento';
 
 type FiltroTipo = 'todos' | 'gastos' | 'contas' | 'entradas';
 
@@ -45,19 +54,24 @@ interface ItemExtrato {
 }
 
 export const Extrato: React.FC = () => {
+  const [periodo, setPeriodo] = useState<FiltroPeriodo>(() => ({
+    modo: 'mes',
+    mes: calcularHoje().mes,
+    dataInicio: '',
+    dataFim: '',
+  }));
+
   const {
     hoje,
     estado,
+    todosItens,
     resumo,
     erro: erroDados,
     recarregar,
     removerLancamento,
     editarLancamento,
-  } = useDadosDoMes();
+  } = useDadosDoMes(periodo.mes);
 
-  useTempoReal(() => {
-    void recarregar();
-  });
   const [erroAcao, setErroAcao] = useState<string | null>(null);
   const [emEdicao, setEmEdicao] = useState<{
     lancamento: Lancamento;
@@ -73,17 +87,26 @@ export const Extrato: React.FC = () => {
     null
   );
 
-  useEffect(() => {
-    let ativo = true;
-    listarContas()
-      .then((res) => {
-        if (ativo) setContas(res);
-      })
-      .catch(() => {});
-    return () => {
-      ativo = false;
-    };
+  const carregarContas = useCallback(async () => {
+    try {
+      const res = await listarContas();
+      setContas(res);
+    } catch {
+      // Mantém lista atual se a requisição falhar
+    }
   }, []);
+
+  useEffect(() => {
+    void carregarContas();
+  }, [carregarContas]);
+
+  // Atualiza lançamentos, saldo e contas em tempo real (#196, #197)
+  const aoReceberEventoTempoReal = useCallback(() => {
+    void recarregar();
+    void carregarContas();
+  }, [recarregar, carregarContas]);
+
+  useTempoReal(aoReceberEventoTempoReal);
 
   const formatarMoeda = (centavos: number) => {
     const valor = Number.isFinite(centavos) ? centavos : 0;
@@ -127,12 +150,40 @@ export const Extrato: React.FC = () => {
     return <IconOther size={22} />;
   };
 
-  // Unifica gastos/entradas do mês e contas a pagar em uma lista única
+  const hojeIso = paraIso(new Date());
+  const ontemIso = paraIso(new Date(Date.now() - 24 * 60 * 60 * 1000));
+
+  const lancamentosNoPeriodo = useMemo(() => {
+    if (periodo.modo === 'mes') return estado.itens;
+    return todosItens.filter((item) => dataNoPeriodo(item.data, periodo));
+  }, [periodo, estado.itens, todosItens]);
+
+  // Filtra contas pelo mesmo recorte de período do resumo (#191, #198)
+  const contasNoPeriodo = useMemo(() => {
+    return contas.filter((conta) =>
+      dataNoPeriodo(conta.vencimento_em, periodo)
+    );
+  }, [contas, periodo]);
+
+  // Unifica gastos/entradas e contas do período selecionado em uma lista única
   const itensUnificados = useMemo(() => {
     const lista: ItemExtrato[] = [];
 
-    // 1. Gastos e Entradas locais
-    estado.itens.forEach((item) => {
+    // 1. Gastos e Entradas
+    lancamentosNoPeriodo.forEach((item) => {
+      const dataObj = new Date(item.data + 'T12:00:00');
+      const dataTexto =
+        item.data === hojeIso
+          ? 'Hoje'
+          : item.data === ontemIso
+            ? 'Ontem'
+            : periodo.modo === 'mes'
+              ? `Dia ${item.dia}`
+              : dataObj.toLocaleDateString('pt-BR', {
+                  day: '2-digit',
+                  month: 'short',
+                });
+
       lista.push({
         id: `lancamento-${item.id}`,
         lancamento: item,
@@ -141,20 +192,15 @@ export const Extrato: React.FC = () => {
           : item.categoria,
         categoria: item.categoria,
         tipo: item.tipo,
-        dataTexto:
-          item.dia === hoje.dia
-            ? 'Hoje'
-            : item.dia === hoje.dia - 1
-              ? 'Ontem'
-              : `Dia ${item.dia}`,
+        dataTexto,
         dataOrdenacao: Number(item.data.replace(/-/g, '')),
         centavos: item.centavos,
         ehApagavel: true,
       });
     });
 
-    // 2. Contas cadastradas
-    contas.forEach((conta) => {
+    // 2. Contas cadastradas no período
+    contasNoPeriodo.forEach((conta) => {
       const dataObj = new Date(conta.vencimento_em + 'T12:00:00');
       const dataFormatada = dataObj.toLocaleDateString('pt-BR', {
         day: '2-digit',
@@ -179,14 +225,36 @@ export const Extrato: React.FC = () => {
 
     // Ordenação do mais recente para o mais antigo
     return lista.sort((a, b) => b.dataOrdenacao - a.dataOrdenacao);
-  }, [estado.itens, contas, hoje.dia]);
+  }, [lancamentosNoPeriodo, contasNoPeriodo, hojeIso, ontemIso, periodo.modo]);
 
-  // Totais do mês calculados pela API (RF19): as contas do mês entram pagas ou
-  // não, então pagar uma conta não muda o saldo (RF30). O saldo pode ser negativo.
-  const totalEntradas = resumo.entradas;
-  const totalGastos = resumo.gastos;
-  const totalContas = resumo.contas;
-  const saldoFinal = resumo.saldo;
+  // Totais do período: no modo "Por mês", vêm da API (RF19 / RF30); no modo
+  // "Por datas", calculados com a mesma regra (entradas − gastos não-recorrentes − contas).
+  const totaisPeriodo = useMemo(() => {
+    if (periodo.modo === 'mes') {
+      return resumo;
+    }
+    const entradas = lancamentosNoPeriodo
+      .filter((i) => i.tipo === 'entrada')
+      .reduce((acc, i) => acc + i.centavos, 0);
+    const gastos = lancamentosNoPeriodo
+      .filter((i) => i.tipo === 'gasto' && i.origem !== ORIGEM_AUTOMATICA)
+      .reduce((acc, i) => acc + i.centavos, 0);
+    const totalContasPeriodo = contasNoPeriodo.reduce(
+      (acc, c) => acc + Math.round(Number(c.valor) * 100),
+      0
+    );
+    return {
+      entradas,
+      gastos,
+      contas: totalContasPeriodo,
+      saldo: entradas - gastos - totalContasPeriodo,
+    };
+  }, [periodo.modo, resumo, lancamentosNoPeriodo, contasNoPeriodo]);
+
+  const totalEntradas = totaisPeriodo.entradas;
+  const totalGastos = totaisPeriodo.gastos;
+  const totalContas = totaisPeriodo.contas;
+  const saldoFinal = totaisPeriodo.saldo;
 
   // Filtragem por abas
   const itensFiltrados = useMemo(() => {
@@ -215,6 +283,7 @@ export const Extrato: React.FC = () => {
         return;
       }
       setContas((ant) => ant.filter((c) => c.id !== contaId));
+      await recarregar();
       setMensagemSucesso(
         `Conta "${itemParaExcluir.titulo}" apagada com sucesso do Vero.`
       );
@@ -282,7 +351,12 @@ export const Extrato: React.FC = () => {
     }
   };
 
-  const textoResumoAudio = `Extrato do mês: você tem ${reaisPorExtenso(
+  const descricaoPeriodo =
+    periodo.modo === 'mes'
+      ? `de ${formatarNomeMes(periodo.mes)}`
+      : 'do período selecionado';
+
+  const textoResumoAudio = `Extrato ${descricaoPeriodo}: você tem ${reaisPorExtenso(
     totalEntradas
   )} em entradas, ${reaisPorExtenso(totalGastos)} em gastos do dia a dia e ${reaisPorExtenso(
     totalContas
@@ -321,6 +395,14 @@ export const Extrato: React.FC = () => {
               <AlertaStatus tipo="sucesso">{mensagemSucesso}</AlertaStatus>
             </div>
           )}
+
+          {/* Filtro por mês ou intervalo de datas (#198) */}
+          <SeletorPeriodo
+            valor={periodo}
+            aoAlterar={setPeriodo}
+            mesAtual={hoje.mes}
+            rotuloRegiao="Filtrar extrato por período"
+          />
 
           {/* Cards de Resumo */}
           <div className={styles.gridResumo}>

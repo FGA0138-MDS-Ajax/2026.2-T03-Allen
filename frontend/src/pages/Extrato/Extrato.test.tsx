@@ -48,11 +48,11 @@ const mockContas: servicos.ContaSaida[] = [
     id: '1',
     descricao: 'Conta de Luz',
     valor: 185.5,
-    vencimento_em: '2026-11-20',
+    vencimento_em: `${mesAtual()}-20`,
     categoria_id: null,
     status: 'paga',
-    pagamento_em: '2026-11-10T10:00:00',
-    criado_em: '2026-11-01T10:00:00',
+    pagamento_em: `${mesAtual()}-10T10:00:00`,
+    criado_em: `${mesAtual()}-01T10:00:00`,
   },
 ];
 
@@ -215,5 +215,152 @@ describe('Página Extrato de Movimentações', () => {
       screen.getByText(/digite um valor maior que zero/i)
     ).toBeInTheDocument();
     expect(transacoes.editarTransacao).not.toHaveBeenCalled();
+  });
+
+  it('recalcula totais e saldo ao apagar uma conta no Extrato (#190)', async () => {
+    vi.mocked(servicos.excluirConta).mockResolvedValueOnce();
+    render(<Extrato />);
+
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: /apagar conta de conta de luz/i,
+      })
+    );
+
+    vi.mocked(transacoes.obterSaldoMes).mockResolvedValueOnce({
+      mes: mesAtual(),
+      entradas: '3300.00',
+      gastos: '50.00',
+      contas: '0.00',
+      saldo: '3250.00',
+    });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /sim, apagar lançamento/i })
+    );
+
+    await waitFor(() => {
+      expect(servicos.excluirConta).toHaveBeenCalledWith('1');
+      expect(screen.getByText(/=\s*R\$\s*3\.250,00/)).toBeInTheDocument();
+    });
+  });
+
+  it('lista apenas contas do mês selecionado e permite navegar entre meses e intervalo de datas (#191, #198)', async () => {
+    const [anoStr, mesStr] = mesAtual().split('-');
+    const dataAnterior = new Date(Number(anoStr), Number(mesStr) - 2, 15);
+    const mesAnterior = `${dataAnterior.getFullYear()}-${String(dataAnterior.getMonth() + 1).padStart(2, '0')}`;
+
+    vi.mocked(servicos.listarContas).mockResolvedValue([
+      ...mockContas,
+      {
+        id: '2',
+        descricao: 'Seguro Anual Anterior',
+        valor: 500,
+        vencimento_em: `${mesAnterior}-15`,
+        categoria_id: null,
+        status: 'paga',
+        pagamento_em: `${mesAnterior}-15T10:00:00`,
+        criado_em: `${mesAnterior}-01T10:00:00`,
+      },
+    ]);
+
+    prepararApiFalsa(
+      [
+        GASTO,
+        ENTRADA,
+        transacao({
+          id: 'gasto-ant',
+          tipo: 'saida',
+          valor: '80.00',
+          data: `${mesAnterior}-10`,
+          categoria_id: 3,
+        }),
+      ],
+      {
+        entradas: '3300.00',
+        gastos: '50.00',
+        contas: '185.50',
+        saldo: '3064.50',
+      }
+    );
+
+    render(<Extrato />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Conta de Luz')).toBeInTheDocument();
+    });
+    // Conta de outro mês não aparece misturada no mês atual (#191)
+    expect(screen.queryByText('Seguro Anual Anterior')).not.toBeInTheDocument();
+
+    // Navega para o mês anterior (#198)
+    vi.mocked(transacoes.obterSaldoMes).mockResolvedValueOnce({
+      mes: mesAnterior,
+      entradas: '0.00',
+      gastos: '80.00',
+      contas: '500.00',
+      saldo: '-580.00',
+    });
+    fireEvent.click(screen.getByRole('button', { name: /mês anterior/i }));
+
+    await waitFor(() => {
+      expect(transacoes.obterSaldoMes).toHaveBeenCalledWith(mesAnterior);
+      expect(screen.getByText('Seguro Anual Anterior')).toBeInTheDocument();
+      expect(screen.getByText('Farmácia')).toBeInTheDocument();
+      expect(screen.queryByText('Conta de Luz')).not.toBeInTheDocument();
+    });
+
+    // Filtra por intervalo de datas pegando ambos os meses (#198)
+    fireEvent.click(screen.getByRole('button', { name: /por datas/i }));
+    fireEvent.change(screen.getByLabelText(/data inicial/i), {
+      target: { value: `${mesAnterior}-01` },
+    });
+    fireEvent.change(screen.getByLabelText(/data final/i), {
+      target: { value: `${mesAtual()}-28` },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('Seguro Anual Anterior')).toBeInTheDocument();
+      expect(screen.getByText('Conta de Luz')).toBeInTheDocument();
+      expect(screen.getByText('Mercado')).toBeInTheDocument();
+    });
+  });
+
+  it('recarrega contas ao receber evento em tempo real no Extrato (#196)', async () => {
+    class WebSocketFalso {
+      static instancia: WebSocketFalso | null = null;
+      onopen: (() => void) | null = null;
+      onmessage: ((e: MessageEvent) => void) | null = null;
+      onclose: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      send = vi.fn();
+      close = vi.fn();
+      constructor() {
+        WebSocketFalso.instancia = this;
+      }
+    }
+    vi.stubGlobal('WebSocket', WebSocketFalso);
+    localStorage.setItem('vero_token', 'token-teste');
+
+    render(<Extrato />);
+    await screen.findByText('Conta de Luz');
+
+    const chamadasAntes = vi.mocked(servicos.listarContas).mock.calls.length;
+    WebSocketFalso.instancia?.onmessage?.(
+      new MessageEvent('message', {
+        data: JSON.stringify({
+          tipo: 'conta_atualizada',
+          dados: { id: '1', status: 'paga', pagamento_em: null },
+        }),
+      })
+    );
+
+    await waitFor(() => {
+      expect(
+        vi.mocked(servicos.listarContas).mock.calls.length
+      ).toBeGreaterThan(chamadasAntes);
+    });
+
+    localStorage.removeItem('vero_token');
+    vi.unstubAllGlobals();
   });
 });

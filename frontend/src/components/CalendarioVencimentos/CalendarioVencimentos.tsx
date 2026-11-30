@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ContaSaida, StatusConta } from '../../servicos';
 import {
   IconAlert,
@@ -13,6 +13,7 @@ export interface CalendarioVencimentosProps {
   diaSelecionado: string | null;
   aoSelecionarDia: (dataIso: string | null) => void;
   mesInicial?: string; // AAAA-MM
+  aoMudarMes?: (mesIso: string) => void;
 }
 
 const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -61,8 +62,15 @@ export const CalendarioVencimentos: React.FC<CalendarioVencimentosProps> = ({
   diaSelecionado,
   aoSelecionarDia,
   mesInicial,
+  aoMudarMes,
 }) => {
   const [mesAtual, setMesAtual] = useState(() => parsearMesInicial(mesInicial));
+
+  useEffect(() => {
+    if (mesInicial && /^\d{4}-\d{2}$/.test(mesInicial)) {
+      setMesAtual(parsearMesInicial(mesInicial));
+    }
+  }, [mesInicial]);
 
   const chaveMes = formatarChaveMes(mesAtual.ano, mesAtual.mes);
 
@@ -101,10 +109,10 @@ export const CalendarioVencimentos: React.FC<CalendarioVencimentosProps> = ({
   }, [mesAtual, chaveMes]);
 
   const mudarMes = (delta: number) => {
-    setMesAtual((ant) => {
-      const nova = new Date(ant.ano, ant.mes + delta, 1);
-      return { ano: nova.getFullYear(), mes: nova.getMonth() };
-    });
+    const nova = new Date(mesAtual.ano, mesAtual.mes + delta, 1);
+    const proximo = { ano: nova.getFullYear(), mes: nova.getMonth() };
+    setMesAtual(proximo);
+    aoMudarMes?.(formatarChaveMes(proximo.ano, proximo.mes));
   };
 
   const estadosDoDia = (contasDia: ContaSaida[]): StatusConta[] => {

@@ -253,4 +253,101 @@ describe('Página Inicio (Dashboard do Vero com Gráfico e Origem do Saldo)', ()
       await screen.findByText(/não foi possível carregar seus dados/i)
     ).toBeInTheDocument();
   });
+
+  it('salva meta de saldo digitada com ponto decimal sem multiplicar por 100 (#194)', async () => {
+    render(<Inicio />);
+
+    const inputMeta = screen.getByLabelText(/valor da meta de saldo em reais/i);
+    fireEvent.change(inputMeta, { target: { value: '2000.50' } });
+    fireEvent.click(screen.getByRole('button', { name: /salvar meta/i }));
+
+    expect(
+      await screen.findByText(/meta de saldo salva:\s*R\$\s*2\.000,50/i)
+    ).toBeInTheDocument();
+  });
+
+  it('áudio do saldo em conta nova informa que ainda não há lançamentos (#195)', async () => {
+    const speakMock = vi.fn();
+    const cancelMock = vi.fn();
+    vi.stubGlobal('speechSynthesis', {
+      speak: speakMock,
+      cancel: cancelMock,
+      getVoices: () => [],
+    });
+    vi.stubGlobal(
+      'SpeechSynthesisUtterance',
+      class {
+        text: string;
+        lang = '';
+        rate = 1;
+        voice = null;
+        onstart = null;
+        onend = null;
+        onerror = null;
+        constructor(text: string) {
+          this.text = text;
+        }
+      }
+    );
+
+    vi.mocked(servicos.listarContas).mockResolvedValue([]);
+    prepararApiFalsa([], {});
+    render(<Inicio />);
+
+    await screen.findByText(
+      'Você ainda não anotou nenhuma entrada ou gasto neste mês.'
+    );
+    fireEvent.click(screen.getByRole('button', { name: /ouvir saldo/i }));
+
+    expect(speakMock).toHaveBeenCalledTimes(1);
+    const fala = speakMock.mock.calls[0][0] as { text: string };
+    expect(fala.text).toContain(
+      'Você ainda não anotou nenhuma entrada ou gasto neste mês.'
+    );
+    expect(fala.text).not.toMatch(/mais da metade/i);
+    vi.unstubAllGlobals();
+  });
+
+  it('gráfico de saldo considera contas a pagar do mês (#189)', async () => {
+    const hoje = new Date();
+    const mes = mesAtual();
+    const dia = String(hoje.getDate()).padStart(2, '0');
+    vi.mocked(servicos.listarContas).mockResolvedValue([
+      {
+        ...mockContas[0],
+        id: 'c-mes',
+        valor: 400,
+        vencimento_em: `${mes}-${dia}`,
+      },
+    ]);
+    prepararApiFalsa(
+      [
+        transacao({
+          id: 'e1',
+          tipo: 'entrada',
+          valor: '1000.00',
+          data: `${mes}-01`,
+        }),
+      ],
+      {
+        entradas: '1000.00',
+        gastos: '0.00',
+        contas: '400.00',
+        saldo: '600.00',
+      }
+    );
+
+    render(<Inicio />);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('saldo-disponivel')).toHaveTextContent(
+        /R\$\s*600,00/
+      )
+    );
+
+    // Última linha da tabela acessível do gráfico deve bater com R$ 600,00 (e não R$ 1.000,00)
+    const linhas = screen.getAllByRole('row');
+    const ultimaLinha = linhas[linhas.length - 1];
+    expect(ultimaLinha).toHaveTextContent(/R\$\s*600,00/);
+  });
 });
