@@ -29,10 +29,18 @@ export const obterToken = (): string | null => {
   return localStorage.getItem(CHAVE_TOKEN);
 };
 
+const flagsCookie = (): string => {
+  const seguro =
+    typeof window !== 'undefined' && window.location?.protocol === 'https:'
+      ? '; Secure'
+      : '';
+  return `path=/; SameSite=Lax${seguro}`;
+};
+
 export const salvarToken = (token: string): void => {
   localStorage.setItem(CHAVE_TOKEN, token);
   localStorage.setItem(CHAVE_SESSAO, 'true');
-  document.cookie = `vero_session=true; path=/; max-age=604800`;
+  document.cookie = `vero_session=true; ${flagsCookie()}; max-age=604800`;
 };
 
 export const limparSessao = (): void => {
@@ -44,8 +52,7 @@ export const limparSessao = (): void => {
   } catch {
     // Ignora storage indisponível
   }
-  document.cookie =
-    'vero_session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+  document.cookie = `vero_session=; ${flagsCookie()}; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
 };
 
 export const estaAutenticado = (): boolean => {

@@ -37,6 +37,17 @@ export const BoasVindas: React.FC = () => {
             Ainda não tenho conta no Vero
           </Botao>
         </div>
+
+        <a
+          href="/privacidade"
+          className={styles.linkPrivacidade}
+          onClick={(e) => {
+            e.preventDefault();
+            navegar('/privacidade');
+          }}
+        >
+          Privacidade e segurança dos seus dados
+        </a>
       </div>
     </main>
   );
