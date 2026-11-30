@@ -1,0 +1,200 @@
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap');
+
+/* Paleta oficial do Vero Brandbook */
+:root {
+  --vero-violeta: #7c3aed;
+  --vero-violeta-profundo: #5b21b6;
+  --vero-violeta-claro: #a78bfa;
+  --vero-grafite: #1a1a2e;
+  --vero-ardosia: #4b4b63;
+  --vero-lavanda: #ede9fe;
+  --vero-nevoa: #f7f5ff;
+  --vero-branco: #ffffff;
+  --vero-sucesso-texto: #15803d;
+  --vero-sucesso-fundo: #dcfce7;
+  --vero-aviso-texto: #b45309;
+  --vero-aviso-fundo: #fef3c7;
+  --vero-erro-texto: #b91c1c;
+  --vero-erro-fundo: #fee2e2;
+  --vero-font-titulo: 'Nunito', sans-serif;
+}
+
+/* Modo claro — fiel ao Brandbook do Vero */
+[data-md-color-scheme='default'] {
+  --md-primary-fg-color: var(--vero-violeta);
+  --md-primary-fg-color--light: var(--vero-violeta-claro);
+  --md-primary-fg-color--dark: var(--vero-violeta-profundo);
+  --md-primary-bg-color: var(--vero-branco);
+  --md-primary-bg-color--light: rgba(255, 255, 255, 0.85);
+  --md-accent-fg-color: var(--vero-violeta-profundo);
+  --md-accent-fg-color--transparent: rgba(124, 58, 237, 0.12);
+  --md-default-bg-color: var(--vero-nevoa);
+  --md-default-fg-color: var(--vero-grafite);
+  --md-default-fg-color--light: var(--vero-ardosia);
+  --md-default-fg-color--lighter: #6b6b84;
+  --md-typeset-a-color: var(--vero-violeta-profundo);
+  --md-code-bg-color: var(--vero-lavanda);
+}
+
+/* Modo escuro — baseado no Grafite Noturno e Violeta Claro */
+[data-md-color-scheme='slate'] {
+  --md-primary-fg-color: var(--vero-violeta-profundo);
+  --md-primary-fg-color--light: var(--vero-violeta);
+  --md-primary-fg-color--dark: #3b1378;
+  --md-accent-fg-color: var(--vero-violeta-claro);
+  --md-accent-fg-color--transparent: rgba(167, 139, 250, 0.14);
+  --md-default-bg-color: #141425;
+  --md-default-fg-color: #f3f0ff;
+  --md-default-fg-color--light: #c8c4dc;
+  --md-typeset-a-color: var(--vero-violeta-claro);
+}
+
+/* Tipografia oficial: Nunito nos títulos e barra, Atkinson Hyperlegible no corpo */
+.md-typeset h1,
+.md-typeset h2,
+.md-typeset h3,
+.md-typeset h4,
+.md-header__title,
+.md-tabs__link,
+.md-nav__title {
+  font-family: var(--vero-font-titulo);
+  font-weight: 800;
+}
+
+.md-typeset h1 {
+  font-weight: 900;
+  color: var(--md-default-fg-color);
+}
+
+.md-typeset {
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+
+/* Foco visível acessível (WCAG 2.1 AA, mesmo padrão do app) */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--vero-violeta) !important;
+  outline-offset: 2px;
+}
+
+/* Logo no cabeçalho */
+.md-header__button.md-logo img,
+.md-header__button.md-logo svg {
+  height: 1.8rem;
+  width: auto;
+}
+
+/* Hero da página inicial */
+.vero-hero {
+  background: var(--vero-branco);
+  border: 2px solid var(--vero-lavanda);
+  border-radius: 20px;
+  padding: 2rem 1.75rem;
+  margin-bottom: 1.75rem;
+  box-shadow: 0 6px 20px rgba(91, 33, 182, 0.06);
+}
+
+[data-md-color-scheme='slate'] .vero-hero {
+  background: #1e1e36;
+  border-color: rgba(167, 139, 250, 0.25);
+  box-shadow: none;
+}
+
+.vero-hero-logo {
+  height: 54px;
+  width: auto;
+  margin-bottom: 1rem;
+  display: block;
+}
+
+.vero-logo-dark {
+  display: none;
+}
+
+[data-md-color-scheme='slate'] .vero-logo-light {
+  display: none;
+}
+
+[data-md-color-scheme='slate'] .vero-logo-dark {
+  display: block;
+}
+
+.vero-hero-subtitulo {
+  font-size: 1.1rem;
+  margin: 0 0 1.25rem;
+  color: var(--md-default-fg-color--light);
+}
+
+.vero-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.md-typeset .vero-btn-primario,
+.md-typeset .vero-btn-secundario {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0.6rem 1.25rem;
+  border-radius: 12px;
+  font-family: var(--vero-font-titulo);
+  font-weight: 800;
+  text-decoration: none;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.md-typeset .vero-btn-primario {
+  background-color: var(--vero-violeta);
+  color: var(--vero-branco);
+}
+
+.md-typeset .vero-btn-primario:hover {
+  background-color: var(--vero-violeta-profundo);
+  color: var(--vero-branco);
+  transform: translateY(-1px);
+}
+
+.md-typeset .vero-btn-secundario {
+  background-color: var(--vero-lavanda);
+  color: var(--vero-violeta-profundo);
+  border: 2px solid var(--vero-violeta-claro);
+}
+
+.md-typeset .vero-btn-secundario:hover {
+  border-color: var(--vero-violeta);
+  color: var(--vero-violeta-profundo);
+}
+
+[data-md-color-scheme='slate'] .md-typeset .vero-btn-secundario {
+  background-color: rgba(124, 58, 237, 0.2);
+  color: #f3f0ff;
+  border-color: var(--vero-violeta-claro);
+}
+
+/* Tabelas mais limpas e legíveis */
+.md-typeset table:not([class]) {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--vero-lavanda);
+}
+
+[data-md-color-scheme='slate'] .md-typeset table:not([class]) {
+  border-color: rgba(167, 139, 250, 0.22);
+}
+
+.md-typeset table:not([class]) th {
+  background-color: var(--vero-lavanda);
+  color: var(--vero-grafite);
+  font-family: var(--vero-font-titulo);
+  font-weight: 800;
+}
+
+[data-md-color-scheme='slate'] .md-typeset table:not([class]) th {
+  background-color: rgba(124, 58, 237, 0.28);
+  color: #f3f0ff;
+}
